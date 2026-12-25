@@ -66,8 +66,8 @@ Pengaturan dikelompokkan menjadi Timer, Suara, Notifikasi, dan Tampilan.
 
 ## Ikon brand dan notifikasi
 
-- **Tanda brand:** huruf Q yang sekaligus tomat dan jam. Ekor Q adalah jarum yang menunjuk menit 25 (150°), dan dua daun di atasnya menjadikannya tomat. Bentuk di header, `assets/logo.svg`, dan ikon aplikasi memakai geometri yang sama. Aturan lengkap ada di [`docs/MEREK.md`](docs/MEREK.md).
-- **Merah tomat (`--brand`):** hanya untuk logo dan tanda "sekarang": jarum penggaris menit, titik status saat fokus berjalan, titik mini-timer, dan penanda tugas yang sedang dikerjakan. Saat rehat, jarum memakai `--tone-rest`. Jangan dipakai untuk tombol, teks, atau pesan galat.
+- **Tanda brand:** huruf Q yang ekornya adalah jarum jam di menit 25 (150°). Cincin memakai `--text` dan jarum memakai `--brand`, jadi logo mengikuti tema dan serasi dengan ikon garis di header. Bentuk di header, `assets/logo.svg`, dan ikon aplikasi memakai geometri yang sama. Aturan lengkap ada di [`docs/MEREK.md`](docs/MEREK.md).
+- **Merah tomat (`--brand`):** hanya untuk jarum pada logo dan tanda "sekarang": jarum penggaris menit, titik status saat fokus berjalan, titik mini-timer, dan penanda tugas yang sedang dikerjakan. Saat rehat, jarum memakai `--tone-rest`. Jangan dipakai untuk tombol, teks, atau pesan galat.
 - **Tombol notifikasi:** tile bergaris dengan radius `--r-sm` di sisi kanan header, berpasangan dengan logo di kiri. Bel memakai garis 1,75 px seperti ikon lain dan bilah pemukul datar. Status: belum aktif memakai bel bercoret berwarna `--muted`. Aktif memakai bel berwarna `--text`. Saat diblokir, tidak didukung, atau butuh HTTPS, tombol disembunyikan dari header; penjelasannya ada di Pengaturan → Notifikasi.
 - **Ikon aplikasi:** `manifest.webmanifest` dan `assets/icons/` (32, 180 apple-touch, 192, 512, dan 512 maskable dengan logo di zona aman).
 - **Form tugas baru:** baris pertama berisi nama tugas dan tombol Tambah, baris kedua berisi stepper estimasi dan petunjuknya. Di bawah 480 px tombol Tambah menjadi ikon saja.
@@ -80,7 +80,7 @@ Sumber: `:root` di `styles.css`. Warna tema di-*resolve* oleh `renderTheme()` di
 
 | Peran | Token |
 | --- | --- |
-| Warna | `--bg`, `--surface` (kartu), `--surface-2` (track/inset), `--surface-3`, `--text`, `--muted` (≥ 4,5:1), `--field-line` (batas input ≥ 3:1), `--line`, `--line-strong`, `--control`, `--on-control`, `--focus`, `--brand`, `--brand-leaf`, `--hand`, `--tone-focus`, `--tone-rest` (grafis ≥ 3:1), `--danger` (≥ 4,5:1), `--scrim` |
+| Warna | `--bg`, `--surface` (kartu), `--surface-2` (track/inset), `--surface-3`, `--text`, `--muted` (≥ 4,5:1), `--field-line` (batas input ≥ 3:1), `--line`, `--line-strong`, `--control`, `--on-control`, `--focus`, `--brand`, `--hand`, `--tone-focus`, `--tone-rest` (grafis ≥ 3:1), `--danger` (≥ 4,5:1), `--scrim` |
 | Tipografi | `--font-ui` Inter (fallback sistem), `--font-display` Newsreader (fallback Georgia). Skala 11/12/13/14/15/17/22/30 px. Timer `min(10.5rem, 23vw)` berbobot 300. |
 | Spasi | `--s-1 … --s-16` (kelipatan 4 px). Area sentuh `--hit` 44 px. |
 | Radius | `--r-xs` 6 · `--r-sm` 10 · `--r-md` 14 · `--r-lg` 20 · `--r-pill` |

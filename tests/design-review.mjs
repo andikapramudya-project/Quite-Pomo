@@ -137,7 +137,7 @@ try {
       return {
         text: min(tokens.text), muted: min(tokens.muted), field: min(tokens.fieldLine, [tokens.bg, tokens.surface]),
         toneFocus: min(tokens.toneFocus, [tokens.bg, tokens.surface]), toneRest: min(tokens.toneRest, [tokens.bg, tokens.surface]),
-        danger: min(tokens.danger, [tokens.bg, tokens.surface]), brand: min(tokens.brand, [tokens.bg, tokens.surface]), brandLeaf: min(tokens.brandLeaf, [tokens.bg]), control: contrastRatio(tokens.onControl, tokens.control),
+        danger: min(tokens.danger, [tokens.bg, tokens.surface]), brand: min(tokens.brand, [tokens.bg, tokens.surface]), control: contrastRatio(tokens.onControl, tokens.control),
       };
     };
     const builtIn = Object.fromEntries(Object.entries(THEME_TOKENS).map(([key, tokens]) => [key, checks(tokens)]));
@@ -155,7 +155,7 @@ try {
     assert.ok(values.muted >= 4.5, JSON.stringify(values));
     assert.ok(values.field >= 3, JSON.stringify(values));
     assert.ok(values.toneFocus >= 3 && values.toneRest >= 3, JSON.stringify(values));
-    assert.ok(values.brand >= 3 && values.brandLeaf >= 3, JSON.stringify(values));
+    assert.ok(values.brand >= 3, JSON.stringify(values));
     assert.ok(values.danger >= 4.5, JSON.stringify(values));
     assert.ok(values.control >= 4.5, JSON.stringify(values));
   }

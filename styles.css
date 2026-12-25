@@ -25,7 +25,6 @@
   --scrim: rgba(29, 28, 25, .28);
   --shadow-tint: 29, 28, 25;
   --brand: #c93a26;
-  --brand-leaf: #3b6656;
   --tone: var(--tone-focus);
   --hand: var(--brand); /* The clock hand from the logo: marks "now" while focusing. */
 
@@ -167,10 +166,8 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; justify-self: start; min-height: var(--hit); padding-right: var(--s-2); border-radius: var(--r-sm); color: var(--text); font-family: var(--font-display); font-size: 1.375rem; font-weight: 500; line-height: 1; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
 .brand-mark { width: 32px; height: 32px; flex-shrink: 0; }
-.brand-mark :is(.bm-body, .bm-hand) { fill: none; stroke: var(--brand); }
-.brand-mark .bm-body { stroke-width: 9; }
-.brand-mark .bm-hand { stroke-width: 7.5; stroke-linecap: round; }
-.brand-mark .bm-leaf { fill: var(--brand-leaf); }
+.brand-mark :is(.bm-ring, .bm-hand) { fill: none; stroke: var(--text); stroke-width: 7.5; }
+.brand-mark .bm-hand { stroke: var(--brand); stroke-linecap: round; }
 .topbar-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); justify-self: end; min-width: 0; }
 
 .app-nav { display: flex; align-items: center; gap: var(--s-1); }
