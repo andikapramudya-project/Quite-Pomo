@@ -1,7 +1,7 @@
 {
   "name": "Quiet Pomo",
   "short_name": "Quiet Pomo",
-  "description": "Ruang tenang untuk mengerjakan satu hal pada satu waktu: timer Pomodoro, tugas, dan statistik fokus.",
+  "description": "Satu hal, satu waktu. Timer Pomodoro yang tenang dengan tugas, statistik fokus, dan suara latar.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",

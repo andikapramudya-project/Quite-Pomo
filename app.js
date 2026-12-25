@@ -1,11 +1,14 @@
 /* Quiet Pomo — application.
- * Sections: constants · state & persistence · theme · timer engine · audio · notifications ·
+ * Sections: constants · state & persistence · sync · theme · timer engine · audio · notifications ·
  * tasks · statistics & backup · presentation (render*) · navigation, sheets & dialogs · events.
  * Domain rules (timer accounting, task progress, archive/rollover, backup merge) are unchanged
  * from the previous version; presentation code only reads state and calls those functions. */
 const STORAGE_KEY = "quiet-pomo-state-v1";
+const REPLICA_KEY = "quiet-pomo-sync-v1"; // Change times used to combine devices and tabs (sync-core.js).
 const FocusData = QuietPomoData;
 const Motion = QuietMotion;
+const Sync = QuietPomoSync;
+const Cloud = QuietPomoCloud;
 
 const MODES = ["pomodoro", "shortBreak", "longBreak"];
 const MODE_LABELS = { pomodoro: "Fokus", shortBreak: "Rehat singkat", longBreak: "Rehat panjang" };
@@ -50,18 +53,21 @@ const THEME_TOKENS = {
     scheme: "light", bg: "#f6f5f1", surface: "#fdfcfa", surface2: "#ebe9e3", surface3: "#e2dfd7",
     text: "#1d1c19", muted: "#615e56", fieldLine: "#87837a", line: "rgba(29, 28, 25, .10)", lineStrong: "rgba(29, 28, 25, .2)",
     control: "#1d1c19", onControl: "#fbfaf7", toneFocus: "#1d1c19", toneRest: "#3b6656", danger: "#a3372a",
+    brand: "#c93a26", brandLeaf: "#3b6656",
     scrim: "rgba(29, 28, 25, .28)", shadowTint: "29, 28, 25",
   },
   sage: {
     scheme: "light", bg: "#dfe8dc", surface: "#eef3ec", surface2: "#d0dbcc", surface3: "#c5d2c1",
     text: "#17251c", muted: "#43554a", fieldLine: "#647769", line: "rgba(23, 37, 28, .11)", lineStrong: "rgba(23, 37, 28, .22)",
     control: "#1d3527", onControl: "#f1f6ef", toneFocus: "#1d3527", toneRest: "#2b5a6a", danger: "#8f2f22",
+    brand: "#b23420", brandLeaf: "#2f6248",
     scrim: "rgba(23, 37, 28, .3)", shadowTint: "23, 37, 28",
   },
   ink: {
     scheme: "dark", bg: "#161719", surface: "#1e1f22", surface2: "#27292d", surface3: "#303237",
     text: "#f0efeb", muted: "#a9a7a0", fieldLine: "#7b7973", line: "rgba(240, 239, 235, .10)", lineStrong: "rgba(240, 239, 235, .2)",
     control: "#f0efeb", onControl: "#161719", toneFocus: "#f0efeb", toneRest: "#92c3b0", danger: "#f19484",
+    brand: "#f0705a", brandLeaf: "#92c3b0",
     scrim: "rgba(0, 0, 0, .55)", shadowTint: "0, 0, 0",
   },
 };
@@ -103,6 +109,12 @@ const DURATION_LIMITS = {
 };
 
 let state = loadState();
+let replica = loadReplica(); // { uid, linked, doc }: uid is the last account this browser was combined with.
+let following = null; // Set while the visible timer belongs to another device or tab: { live, where }.
+let followTimer = null;
+let checkingGap = false;
+let checkedGapAt = null;
+const thisDevice = { by: FocusData.makeId(), device: deviceId(), name: deviceName() };
 let timerId = null;
 let lastTickAt = null;
 let audioContext = null;
@@ -146,7 +158,6 @@ const elements = {
   currentTask: $("#currentTask"),
   contextMeta: $("#contextMeta"),
   contextCard: $("#contextCard"),
-  contextIconUse: $("#contextIconUse"),
   changeTask: $("#changeTask"),
   startPause: $("#startPause"),
   startPauseLabel: $("#startPauseLabel"),
@@ -160,7 +171,6 @@ const elements = {
   focusMinutes: $("#focusMinutes"),
   finishEstimate: $("#finishEstimate"),
   cycleDots: $("#cycleDots"),
-  cycleLabel: $("#cycleLabel"),
   navItems: document.querySelectorAll("[data-nav]"),
   navTaskBadge: $("#navTaskBadge"),
   miniTimer: $("#miniTimer"),
@@ -233,6 +243,26 @@ const elements = {
   statusText: $("#statusText"),
   statusAction: $("#statusAction"),
   storageWarning: $("#storageWarning"),
+  accountButton: $("#accountButton"),
+  accountInitial: $("#accountInitial"),
+  accountSheet: $("#accountSheet"),
+  accountGuest: $("#accountGuest"),
+  accountMember: $("#accountMember"),
+  accountError: $("#accountError"),
+  accountAvatar: $("#accountAvatar"),
+  accountName: $("#accountName"),
+  accountEmail: $("#accountEmail"),
+  accountStatus: $("#accountStatus"),
+  accountLinks: $("#accountLinks"),
+  accountSync: $("#accountSync"),
+  accountSignOut: $("#accountSignOut"),
+  accountGroup: $("#accountGroup"),
+  accountSettings: $("#accountSettings"),
+  accountSettingsTitle: $("#accountSettingsTitle"),
+  accountSettingsHint: $("#accountSettingsHint"),
+  settingsSubtitle: $("#settingsSubtitle"),
+  backupHint: $("#backupHint"),
+  alarmValue: $("#alarmValue"),
   confirmDialog: $("#confirmDialog"),
   confirmTitle: $("#confirmTitle"),
   confirmDescription: $("#confirmDescription"),
@@ -310,11 +340,139 @@ function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, isRunning: false }));
     elements.storageWarning.hidden = true;
-    return true;
   } catch {
     elements.storageWarning.hidden = false;
     return false;
   }
+  recordChanges();
+  return true;
+}
+
+/* ───────────────────────── Sync between devices and tabs ─────────────────────────
+ * The state above stays the source for the interface. After every save, recordChanges() notes
+ * what changed and when; ingest() brings in the same notes from another tab or the account. */
+
+function deviceId() {
+  try {
+    const saved = localStorage.getItem("quiet-pomo-device");
+    if (saved) return saved;
+    const id = FocusData.makeId();
+    localStorage.setItem("quiet-pomo-device", id);
+    return id;
+  } catch { return FocusData.makeId(); }
+}
+
+function deviceName() {
+  const agent = navigator.userAgent;
+  if (/iPhone/.test(agent)) return "iPhone";
+  if (/iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/Android/.test(agent)) return "Android";
+  if (/Windows/.test(agent)) return "laptop Windows";
+  if (/Macintosh/.test(agent)) return "Mac";
+  return /CrOS/.test(agent) ? "Chromebook" : /Linux/.test(agent) ? "laptop Linux" : "perangkat lain";
+}
+
+function loadReplica() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REPLICA_KEY));
+    if (saved?.doc) return { uid: saved.uid || null, linked: saved.linked === true, doc: Sync.clean(saved.doc) };
+  } catch { /* Rebuilt from the state below. */ }
+  return { uid: null, linked: false, doc: null };
+}
+
+function saveReplica() {
+  try { localStorage.setItem(REPLICA_KEY, JSON.stringify(replica)); } catch { /* The state itself is already saved. */ }
+}
+
+function recordChanges(options = {}) {
+  const before = replica.doc;
+  replica.doc = Sync.stamp(before, options.state || state, thisDevice, {
+    following: Boolean(following), runningSince: state.isRunning ? lastTickAt : Date.now(), defaults: DEFAULT_STATE.settings, timerAt: options.timerAt ?? null,
+  });
+  if (before && Sync.same(before, replica.doc)) return;
+  saveReplica();
+  Cloud.localChange(Sync.urgent(before, replica.doc));
+}
+
+function acceptSetting(key, value) {
+  if (key in DURATION_LIMITS) return Number.isInteger(value) && value >= DURATION_LIMITS[key][0] && value <= DURATION_LIMITS[key][1];
+  if (key === "alarmSound") return ALARM_SOUNDS.some(([path]) => path === value);
+  if (key === "ambientSound") return AMBIENT_SOUNDS.some(([path]) => path === value);
+  if (key === "ambientVolume") return Number.isFinite(value) && value >= 0 && value <= 100;
+  if (key === "customColor") return /^#[\da-f]{6}$/i.test(value);
+  if (key === "customThemes") {
+    return Array.isArray(value) && value.every((theme) => theme && typeof theme.id === "string" && typeof theme.name === "string" && /^#[\da-f]{6}$/i.test(theme.bg));
+  }
+  return typeof value === typeof DEFAULT_STATE.settings[key];
+}
+
+function ingest(remote) {
+  let merged = Sync.merge(replica.doc, remote);
+  if (Sync.same(merged, replica.doc)) return;
+  const takenOver = () => merged.timer.by !== thisDevice.by && merged.timer.u > replica.doc.timer.u;
+  if (state.isRunning && takenOver()) {
+    runSecond(); // Count up to this moment, then let the newer device continue.
+    merged = Sync.merge(replica.doc, remote);
+  }
+  const before = replica.doc.timer;
+  const timerChanged = !Sync.same({ ...merged.timer, at: 0 }, { ...before, at: 0 });
+  const wasIdle = !following && timerState() === "idle";
+  if (state.isRunning && takenOver()) {
+    stopTimer();
+    state.isRunning = false;
+  }
+  replica.doc = merged;
+  saveReplica();
+  Sync.apply(state, merged, acceptSetting);
+  if (timerChanged && !state.isRunning) adoptTimer();
+  else if (following) refreshFollowing();
+  else if (wasIdle) state.remainingSeconds = modeDuration();
+  if (state.isRunning) updateAmbientSound();
+  render();
+}
+
+// Show the timer from the replica. A timer that runs elsewhere is only mirrored: that device
+// keeps counting focus time and plays the alarm until someone continues it here.
+function adoptTimer() {
+  const timer = replica.doc.timer;
+  unfollow();
+  ui.completion = null;
+  state.mode = timer.mode;
+  state.cycleSessions = timer.cycle;
+  if (!Sync.isRunning(timer)) {
+    state.remainingSeconds = timer.left ?? modeDuration();
+    return;
+  }
+  following = { live: false, where: timer.device === thisDevice.device ? "tab lain" : timer.name };
+  refreshFollowing();
+  followTimer = window.setInterval(() => { refreshFollowing(); renderTimer(); }, 500);
+}
+
+function refreshFollowing() {
+  const view = Sync.viewTimer(replica.doc.timer, Date.now(), thisDevice.device);
+  following.live = view.live;
+  state.remainingSeconds = view.left;
+}
+
+function unfollow() {
+  clearInterval(followTimer);
+  followTimer = null;
+  following = null;
+}
+
+// Any timer action here takes the session over from the device that was running it.
+function claimTimer() {
+  if (!following) return;
+  refreshFollowing();
+  unfollow();
+}
+
+// Focus counted by all devices today. History marks another device's open counter as "active".
+const isOpenElsewhere = (entry) => entry.reason === "active" && entry.date === state.stats.date;
+function todayTotals() {
+  return state.history.filter(isOpenElsewhere).reduce((sum, entry) => ({
+    sessions: sum.sessions + entry.sessions, focusSeconds: sum.focusSeconds + entry.focusSeconds,
+  }), { sessions: state.stats.sessions, focusSeconds: state.stats.focusSeconds });
 }
 
 /* ───────────────────────── Theme ───────────────────────── */
@@ -364,6 +522,7 @@ function resolveCustomTokens(bg) {
     control: text, onControl: dark ? "#000000" : "#ffffff",
     toneFocus: text, toneRest: muted,
     danger: readableOn(surfaces, dark ? "#ff8a7a" : "#c0392b", text, 4.5),
+    brand: readableOn(surfaces, dark ? "#f0705a" : "#c93a26", text, 3), brandLeaf: readableOn(surfaces, dark ? "#92c3b0" : "#3b6656", text, 3),
     scrim: dark ? "rgba(0, 0, 0, .6)" : "rgba(0, 0, 0, .3)", shadowTint: "0, 0, 0",
   };
 }
@@ -381,7 +540,7 @@ function applyTokens(target, tokens) {
     "--text": tokens.text, "--muted": tokens.muted, "--field-line": tokens.fieldLine, "--line": tokens.line,
     "--line-strong": tokens.lineStrong, "--control": tokens.control, "--on-control": tokens.onControl,
     "--focus": tokens.text, "--tone-focus": tokens.toneFocus, "--tone-rest": tokens.toneRest,
-    "--danger": tokens.danger, "--scrim": tokens.scrim, "--shadow-tint": tokens.shadowTint,
+    "--danger": tokens.danger, "--brand": tokens.brand, "--brand-leaf": tokens.brandLeaf, "--scrim": tokens.scrim, "--shadow-tint": tokens.shadowTint,
   };
   Object.entries(map).forEach(([key, value]) => target.style.setProperty(key, value));
 }
@@ -425,7 +584,7 @@ function formatTime(seconds) {
 }
 
 function timerState() {
-  if (state.isRunning) return "running";
+  if (state.isRunning || following?.live) return "running";
   return state.remainingSeconds < modeDuration() ? "paused" : "idle";
 }
 
@@ -439,6 +598,7 @@ function remainingPomodoros() {
 
 function setMode(mode, options = {}) {
   if (!MODES.includes(mode)) return;
+  claimTimer();
   if (state.isRunning) runSecond();
   state.mode = mode;
   state.isRunning = false;
@@ -450,6 +610,7 @@ function setMode(mode, options = {}) {
 
 function startTimer() {
   if (state.isRunning) return;
+  claimTimer();
   FocusData.rollover(state);
   ensureAudio();
   state.isRunning = true;
@@ -462,6 +623,7 @@ function startTimer() {
 }
 
 function pauseTimer() {
+  claimTimer();
   if (state.isRunning) runSecond();
   state.isRunning = false;
   stopTimer();
@@ -485,6 +647,18 @@ function runSecond() {
   const now = Date.now();
   const delta = Math.floor((now - lastTickAt) / 1000);
   if (delta < 1) return;
+  if (checkingGap) return;
+  // After the device slept, ask the account first: the session may have continued elsewhere.
+  if (delta >= 120 && Cloud.signedIn() && checkedGapAt !== lastTickAt) {
+    checkingGap = true;
+    const since = lastTickAt;
+    Promise.race([Cloud.syncNow(), new Promise((resolve) => setTimeout(resolve, 5000))]).finally(() => {
+      checkingGap = false;
+      checkedGapAt = since;
+      runSecond();
+    });
+    return;
+  }
 
   const startedAt = lastTickAt;
   const elapsed = Math.min(delta, state.remainingSeconds);
@@ -563,7 +737,8 @@ function selectNextTask() {
 function skipMode() {
   if (state.isRunning) runSecond();
   const skippedMode = state.mode;
-  const wasRunning = state.isRunning;
+  const wasRunning = timerState() === "running";
+  claimTimer();
   const shouldAutoStart =
     wasRunning || (skippedMode === "pomodoro" ? state.settings.autoStartBreaks : state.settings.autoStartPomodoros);
 
@@ -596,6 +771,10 @@ function resetTimer() {
 function applyDurationChange(key, value) {
   const previousDuration = modeDuration(state.mode);
   state.settings[key] = Math.max(1, Number(value) || DEFAULT_STATE.settings[key]);
+  if (following) {
+    render(); // The running session elsewhere keeps its own length.
+    return;
+  }
   if (key === state.mode && !state.isRunning) {
     state.remainingSeconds = modeDuration(state.mode);
   } else if (key === state.mode) {
@@ -701,10 +880,10 @@ function updateAmbientSound() {
   }
 
   ambientAudio.volume = Math.max(0, Math.min(100, Number(state.settings.ambientVolume))) / 100;
-  ambientAudio.play().catch(() => {
-    state.settings.ambientSound = "";
-    showStatus("Suara latar tidak dapat diputar, jadi dimatikan. Periksa izin suara situs.");
-    render();
+  ambientAudio.play().catch((error) => {
+    // Pausing before playback begins also rejects; that is not a failure.
+    if (error?.name === "AbortError" || !state.isRunning) return;
+    showStatus("Suara latar belum dapat diputar. Periksa izin suara situs atau koneksi internet.");
   });
 }
 
@@ -718,10 +897,20 @@ function stopAmbientSound() {
 function notifyUser(completedMode) {
   const message = state.settings.notificationText.trim() || "Timer selesai.";
   if ("Notification" in window && Notification.permission === "granted") {
-    new Notification(completedMode === "pomodoro" ? "Sesi fokus selesai" : "Rehat selesai", {
-      body: message,
-    });
+    showNotification(completedMode === "pomodoro" ? "Sesi fokus selesai" : "Rehat selesai", message);
   }
+}
+
+// Chrome on Android only allows notifications from a service worker and throws otherwise, so a
+// failure here must never reach the timer.
+async function showNotification(title, body) {
+  const options = { body, icon: "assets/icons/icon-192.png", tag: "quiet-pomo-timer", renotify: true };
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration();
+    if (registration?.active) await registration.showNotification(title, options);
+    else new Notification(title, options);
+    return true;
+  } catch { return false; }
 }
 
 function notificationPermissionState() {
@@ -814,13 +1003,9 @@ function showNotificationPermissionStatus(permission) {
   }
 }
 
-function sendTestNotification() {
-  try {
-    new Notification("Quiet Pomo", { body: state.settings.notificationText.trim() || "Timer selesai." });
-    showStatus("Contoh notifikasi dikirim.");
-  } catch {
-    showStatus("Contoh notifikasi tidak dapat ditampilkan di browser ini.");
-  }
+async function sendTestNotification() {
+  const sent = await showNotification("Quiet Pomo", state.settings.notificationText.trim() || "Timer selesai.");
+  showStatus(sent ? "Contoh notifikasi dikirim." : "Contoh notifikasi tidak dapat ditampilkan di browser ini.");
 }
 
 /* ───────────────────────── Tasks ───────────────────────── */
@@ -888,15 +1073,17 @@ const truncate = (text, length) => (text.length > length ? `${text.slice(0, leng
 /* ───────────────────────── Day reset ───────────────────────── */
 
 function resetDay() {
-  const minutes = formatFocus(state.stats.focusSeconds);
+  const today = todayTotals();
+  const minutes = formatFocus(today.focusSeconds);
   askConfirmation(
     "Arsipkan progres hari ini?",
-    `${state.stats.sessions} sesi dan ${minutes} fokus akan disimpan ke Riwayat, lalu penghitung hari ini dan timer mulai dari nol. Tugas, tema, dan pengaturan tidak berubah. Ini berbeda dengan Ulang timer, yang hanya mengembalikan waktu sesi saat ini.`,
+    `${today.sessions} sesi dan ${minutes} fokus akan disimpan ke Riwayat, lalu penghitung hari ini dan timer mulai dari nol. Tugas, tema, dan pengaturan tidak berubah. Ini berbeda dengan Ulang timer, yang hanya mengembalikan waktu sesi saat ini.`,
     "Arsipkan & mulai dari nol",
     () => {
       pauseTimer();
       const previous = JSON.parse(JSON.stringify(state));
       FocusData.archive(state, "reset");
+      state.history.filter(isOpenElsewhere).forEach((entry) => { entry.reason = "reset"; });
       state.stats = { id: FocusData.makeId(), date: FocusData.dateKey(), sessions: 0, focusSeconds: 0 };
       state.cycleSessions = 0;
       state.mode = "pomodoro";
@@ -960,6 +1147,7 @@ function renderTimer() {
   renderRuler(duration, progress, status);
 
   let statusText = STATUS_COPY[status][mode];
+  if (following) statusText = following.live ? `${statusText} di ${following.where}` : `Terhenti di ${following.where}`;
   if (status === "idle" && ui.completion) {
     statusText = ui.completion.mode === "pomodoro" ? "Sesi fokus selesai · waktunya rehat" : "Rehat selesai · siap fokus lagi";
   }
@@ -974,13 +1162,16 @@ function renderTimer() {
     tab.tabIndex = selected ? 0 : -1;
   });
 
-  const startLabel = status === "running" ? "Jeda" : status === "paused" ? "Lanjutkan" : isBreak ? "Mulai rehat" : "Mulai fokus";
+  const elsewhere = Boolean(following?.live);
+  const startLabel = elsewhere ? "Lanjutkan di sini" : status === "running" ? "Jeda" : status === "paused" ? "Lanjutkan" : isBreak ? "Mulai rehat" : "Mulai fokus";
   if (elements.startPauseLabel.textContent !== startLabel) {
     elements.startPauseLabel.textContent = startLabel;
-    elements.startPause.querySelector("use").setAttribute("href", status === "running" ? "#i-pause" : "#i-play");
+    elements.startPause.querySelector("use").setAttribute("href", status === "running" && !elsewhere ? "#i-pause" : "#i-play");
     if (ui.lastTimerState !== null) Motion.enter(elements.startPause.querySelector(".icon"), { y: 0, scale: .6, duration: Motion.DURATION.base });
   }
   elements.startPause.setAttribute("aria-keyshortcuts", "Space");
+  elements.startPause.disabled = elsewhere && state.remainingSeconds === 0; // The other device is finishing it.
+  elements.body.dataset.elsewhere = String(elsewhere);
   elements.resetTimer.disabled = status === "idle";
 
   // Context: the active task while focusing, a short rest prompt while on a break.
@@ -1002,9 +1193,6 @@ function renderTimer() {
   elements.changeTask.textContent = openTasks.length ? (task ? "Ganti" : "Pilih tugas") : "Tambah tugas";
   elements.changeTask.setAttribute("aria-label", openTasks.length ? "Ganti tugas yang difokuskan" : "Tambah tugas baru");
   const contextKind = isBreak ? "rest" : task ? "task" : "free";
-  if (elements.contextCard.dataset.kind !== contextKind) {
-    elements.contextIconUse.setAttribute("href", contextKind === "rest" ? "#i-leaf" : contextKind === "task" ? "#i-target" : "#i-focus");
-  }
   elements.contextCard.dataset.kind = contextKind;
 
   const ambience = soundLabel(AMBIENT_SOUNDS, state.settings.ambientSound);
@@ -1012,8 +1200,9 @@ function renderTimer() {
   elements.ambienceQuick.setAttribute("aria-label", `Suara latar: ${ambience}${state.settings.ambientSound ? `, volume ${state.settings.ambientVolume}%` : ""}. Ubah suara latar`);
   elements.ambienceQuick.dataset.on = String(Boolean(state.settings.ambientSound));
 
-  elements.sessionCount.textContent = String(state.stats.sessions);
-  elements.focusMinutes.textContent = formatFocus(state.stats.focusSeconds);
+  const today = todayTotals();
+  elements.sessionCount.textContent = String(today.sessions);
+  elements.focusMinutes.textContent = formatFocus(today.focusSeconds);
   renderFinishEstimate();
   renderCycle();
   renderMiniTimer(status);
@@ -1060,7 +1249,6 @@ function renderCycle() {
     elements.cycleDots.innerHTML = Array.from({ length: interval }, () => "<i></i>").join("");
   }
   [...elements.cycleDots.children].forEach((dot, index) => dot.classList.toggle("filled", index < filled));
-  elements.cycleLabel.textContent = filled >= interval ? "Waktunya rehat panjang" : "Menuju rehat panjang";
   elements.cycleDots.setAttribute("aria-label", `${filled} dari ${interval} sesi menuju rehat panjang`);
   if (ui.cycleFilled >= 0 && filled > ui.cycleFilled) Motion.pop(elements.cycleDots.children[filled - 1], 1.6);
   ui.cycleFilled = filled;
@@ -1075,9 +1263,12 @@ function renderFinishEstimate() {
   }
 
   const focus = left * state.settings.pomodoro;
-  const breaks = Math.max(0, left - 1) * state.settings.shortBreak;
-  const longBreaks = Math.floor(Math.max(0, left - 1) / state.settings.longBreakInterval) * state.settings.longBreak;
-  const date = new Date(Date.now() + (focus + breaks + longBreaks) * 60 * 1000);
+  // A long break replaces the short one, counted from the current position in the cycle.
+  const pauses = Math.max(0, left - 1);
+  const interval = Math.max(2, state.settings.longBreakInterval);
+  const longBreaks = Math.floor((state.cycleSessions % interval + pauses) / interval);
+  const breaks = (pauses - longBreaks) * state.settings.shortBreak + longBreaks * state.settings.longBreak;
+  const date = new Date(Date.now() + (focus + breaks) * 60 * 1000);
   elements.finishEstimate.textContent = date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
   elements.finishEstimate.title = `${left} pomodoro tersisa dari semua tugas`;
 }
@@ -1092,15 +1283,15 @@ function renderMiniTimer(status = timerState()) {
   if (!visible) return;
   elements.miniTime.textContent = formatTime(state.remainingSeconds);
   elements.miniLabel.textContent = status === "paused" ? "Dijeda" : MODE_LABELS[state.mode];
-  const running = status === "running";
+  const running = status === "running" && !following;
   elements.miniToggle.querySelector("use").setAttribute("href", running ? "#i-pause" : "#i-play");
-  elements.miniToggle.setAttribute("aria-label", running ? "Jeda timer" : "Lanjutkan timer");
+  elements.miniToggle.setAttribute("aria-label", running ? "Jeda timer" : following?.live ? "Lanjutkan timer di sini" : "Lanjutkan timer");
 }
 
 function markCompletion(completedMode, autoStart) {
   ui.completion = { mode: completedMode, at: Date.now() };
   const message = completedMode === "pomodoro"
-    ? `Sesi fokus selesai — ${state.stats.sessions} sesi hari ini. ${autoStart ? "Rehat dimulai." : "Waktunya rehat."}`
+    ? `Sesi fokus selesai — ${todayTotals().sessions} sesi hari ini. ${autoStart ? "Rehat dimulai." : "Waktunya rehat."}`
     : `Rehat selesai. ${autoStart ? "Sesi fokus dimulai." : "Siap fokus lagi?"}`;
   showStatus(message);
   requestAnimationFrame(() => {
@@ -1114,11 +1305,6 @@ function markCompletion(completedMode, autoStart) {
 }
 
 /* Tasks */
-
-function pomodoroDots(task) {
-  const total = Math.min(task.estimate, 20);
-  return `<span class="pomo-dots" aria-hidden="true">${Array.from({ length: total }, (_, index) => `<i${index < task.done ? ' class="done"' : ""}></i>`).join("")}</span>`;
-}
 
 function taskMetaText(task) {
   const parts = [`${task.done}/${task.estimate} pomodoro`];
@@ -1147,9 +1333,8 @@ function buildTaskRow(task) {
       </button>
       <button class="task-body task-select" type="button" data-role="select" aria-pressed="${active}" ${task.completed ? "disabled" : ""} aria-label="${active ? "Sedang difokuskan" : task.completed ? "Selesai" : "Fokuskan"}: ${safeName}">
         <span class="task-name">${safeName}</span>
-        <span class="task-meta">${pomodoroDots(task)}<span>${taskMetaText(task)}</span>${active ? `<span class="active-chip">Sedang fokus</span>` : ""}</span>
+        <span class="task-meta"><span>${taskMetaText(task)}</span>${active ? `<span class="active-chip">Sedang fokus</span>` : ""}</span>
       </button>
-      ${task.completed || active ? "" : `<span class="task-focus-mark" aria-hidden="true">${icon("target")}</span>`}
       <button class="task-expand" type="button" data-role="expand" aria-expanded="${expanded}" aria-controls="${detailId}" aria-label="Detail tugas: ${safeName}">${icon("chevron")}</button>
     </div>
     <div class="task-detail" id="${detailId}" ${expanded ? "" : "hidden"}>
@@ -1323,7 +1508,7 @@ function renderTaskPicker() {
     const selected = task.id === state.activeTaskId;
     option.setAttribute("aria-checked", String(selected));
     option.tabIndex = selected || (!activeTask() && task === open[0]) ? 0 : -1;
-    option.innerHTML = `<span class="radio-mark" aria-hidden="true"></span><span class="pick-copy"><span class="pick-name">${escapeHtml(task.name)}</span><span class="task-meta">${pomodoroDots(task)}<span>${taskMetaText(task)}</span></span></span>`;
+    option.innerHTML = `<span class="radio-mark" aria-hidden="true"></span><span class="pick-copy"><span class="pick-name">${escapeHtml(task.name)}</span><span class="task-meta">${taskMetaText(task)}</span></span>`;
     option.addEventListener("click", () => {
       selectTask(task);
       closeSheet(elements.taskSheet);
@@ -1355,6 +1540,7 @@ function renderSettings() {
   elements.autoStartPomodoros.checked = state.settings.autoStartPomodoros;
   elements.alarmChoices.querySelectorAll("input").forEach((input) => { input.checked = input.value === state.settings.alarmSound; });
   elements.ambienceChoices.querySelectorAll("input").forEach((input) => { input.checked = input.value === state.settings.ambientSound; });
+  elements.alarmValue.textContent = soundLabel(ALARM_SOUNDS, state.settings.alarmSound);
   elements.ambienceSettingsValue.textContent = soundLabel(AMBIENT_SOUNDS, state.settings.ambientSound);
   renderVolume();
   if (document.activeElement !== elements.notificationText) elements.notificationText.value = state.settings.notificationText;
@@ -1469,14 +1655,15 @@ function renderStatistics() {
     elements.historyBest.textContent = "—";
   }
 
-  elements.todayCardFocus.textContent = formatFocus(state.stats.focusSeconds);
-  elements.todayCardSessions.textContent = `${state.stats.sessions} sesi`;
+  const today = todayTotals();
+  elements.todayCardFocus.textContent = formatFocus(today.focusSeconds);
+  elements.todayCardSessions.textContent = `${today.sessions} sesi`;
   elements.periodTabs.forEach((button) => button.setAttribute("aria-pressed", String(!historyDate && button.dataset.period === historyPeriod)));
   elements.clearHistoryDate.hidden = !historyDate;
   elements.historyDate.closest(".date-field").dataset.active = String(Boolean(historyDate));
   updateHistorySelection();
   elements.historyList.querySelectorAll("[data-history-id]").forEach((checkbox) => { checkbox.checked = selectedHistory.has(checkbox.dataset.historyId); });
-  const signature = JSON.stringify([historyDate, historyPeriod, entries.map((entry) => [entry.id, entry.date, entry.sessions, Math.floor(entry.focusSeconds / 60), entry.focusSeconds > 0])]);
+  const signature = JSON.stringify([historyDate, historyPeriod, entries.map((entry) => [entry.id, entry.date, entry.sessions, Math.floor(entry.focusSeconds / 60), entry.focusSeconds > 0, entry.reason])]);
   if (signature === statisticsSignature) return;
   statisticsSignature = signature;
   renderFocusChart(entries);
@@ -1496,20 +1683,21 @@ function renderStatistics() {
   entries.forEach((entry, index) => {
     const row = document.createElement("label");
     row.className = "history-entry";
-    row.dataset.current = String(entry.id === "current");
+    const open = entry.id === "current" || isOpenElsewhere(entry);
+    row.dataset.current = String(open);
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.dataset.historyId = entry.id;
     checkbox.checked = selectedHistory.has(entry.id);
-    checkbox.disabled = entry.id === "current";
-    checkbox.setAttribute("aria-label", entry.id === "current" ? "Progres aktif tidak dapat dihapus dari sini" : `Pilih arsip ${formatDate(entry.date)}`);
+    checkbox.disabled = open;
+    checkbox.setAttribute("aria-label", open ? "Progres aktif tidak dapat dihapus dari sini" : `Pilih arsip ${formatDate(entry.date)}`);
     const copy = document.createElement("span");
     copy.className = "history-copy";
     const title = document.createElement("strong");
     title.textContent = formatDate(entry.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     const note = document.createElement("span");
     note.className = "field-hint";
-    const reason = entry.id === "current" ? "Progres aktif" : entry.reason === "reset" ? "Diarsipkan manual" : entry.reason === "legacy" ? "Tanggal tidak tersedia" : entry.reason === "import" ? "Diimpor" : "Arsip harian";
+    const reason = entry.id === "current" ? "Progres aktif" : open ? "Progres aktif di perangkat lain" : entry.reason === "reset" ? "Diarsipkan manual" : entry.reason === "legacy" ? "Tanggal tidak tersedia" : entry.reason === "import" ? "Diimpor" : "Arsip harian";
     note.textContent = `${entry.sessions} sesi · ${reason}`;
     copy.append(title, note);
     const focus = document.createElement("strong");
@@ -1521,8 +1709,10 @@ function renderStatistics() {
   });
 }
 
+const selectableHistory = () => visibleHistory().filter((entry) => !isOpenElsewhere(entry));
+
 function updateHistorySelection() {
-  const archives = visibleHistory();
+  const archives = selectableHistory();
   const count = archives.filter((entry) => selectedHistory.has(entry.id)).length;
   elements.selectAllHistory.checked = archives.length > 0 && count === archives.length;
   elements.selectAllHistory.indeterminate = count > 0 && count < archives.length;
@@ -1668,6 +1858,86 @@ function restoreConfirmFocus() {
   if (opener?.isConnected && !opener.disabled && !opener.closest("[hidden], [inert]")) opener.focus();
 }
 
+/* Account */
+
+const SYNC_COPY = {
+  loading: "Menghubungkan ke akun…",
+  syncing: "Menyimpan perubahan…",
+  offline: "Belum terhubung. Perubahan aman di perangkat ini dan dikirim saat online.",
+};
+
+function syncText(status) {
+  if (status.phase === "synced") return `Tersinkron pukul ${new Date(status.syncedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`;
+  return status.message || SYNC_COPY[status.phase] || "";
+}
+
+function renderAccount(status = { phase: "out", user: null }) {
+  const member = status.user;
+  const waiting = !member && (status.phase === "loading" || status.phase === "offline");
+  [elements.accountButton, elements.accountGroup].forEach((element) => { element.hidden = !Cloud.available; });
+  const text = syncText(status);
+  const label = member ? `Akun ${member.name}. ${text}` : waiting ? `Akun. ${text}` : "Masuk untuk menyinkronkan";
+  elements.accountButton.setAttribute("aria-label", label);
+  elements.accountButton.dataset.tooltip = member || waiting ? text : "Masuk untuk menyinkronkan";
+  elements.accountButton.dataset.phase = status.phase;
+  elements.accountButton.dataset.member = String(Boolean(member));
+  const initial = member ? [...member.name.trim()][0]?.toUpperCase() || "Q" : "";
+  elements.accountInitial.textContent = initial;
+  elements.accountAvatar.textContent = initial;
+  elements.accountGuest.hidden = Boolean(member);
+  elements.accountMember.hidden = !member;
+  elements.accountName.textContent = member?.name || "";
+  elements.accountEmail.textContent = member?.email || "";
+  elements.accountEmail.hidden = !member?.email || member.email === member.name;
+  elements.accountStatus.textContent = text;
+  elements.accountStatus.dataset.phase = status.phase;
+  elements.accountSync.disabled = status.phase === "syncing";
+  elements.accountLinks.querySelectorAll("[data-link]").forEach((button) => { button.hidden = !member || member.providers.includes(button.dataset.link); });
+  elements.accountLinks.hidden = !member || member.providers.includes("google") && member.providers.includes("github");
+  elements.accountSettingsTitle.textContent = member?.name || "Sinkronkan antarperangkat";
+  elements.accountSettingsHint.textContent = member || waiting ? text : "Lanjutkan timer, tugas, dan statistik di ponsel atau laptop lain.";
+  elements.settingsSubtitle.textContent = member ? "Perubahan tersimpan otomatis dan ikut akunmu." : "Perubahan tersimpan otomatis di browser ini.";
+  elements.backupHint.textContent = `${member ? "Statistik juga tersimpan di akunmu." : "Statistik tersimpan di browser ini."} Ekspor untuk membuat cadangan. Impor menggabungkan file lama tanpa menggandakan data. Tugas dan pengaturan tidak ikut.`;
+}
+
+function setAccountError(message) {
+  elements.accountError.textContent = message;
+  elements.accountError.hidden = !message;
+}
+
+async function runAccountAction(button, action) {
+  setAccountError("");
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  try { setAccountError(await action() || ""); }
+  finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
+}
+
+// This browser may still hold data from a different account. Never mix them without asking.
+function acceptAccount(uid) {
+  const remember = () => {
+    replica.uid = uid;
+    replica.linked = true;
+    saveReplica();
+    return true;
+  };
+  if (!replica.uid || replica.uid === uid) return Promise.resolve(remember());
+  if (elements.accountSheet.open) elements.accountSheet.close();
+  return new Promise((resolve) => {
+    askConfirmation(
+      "Gabungkan data ke akun ini?",
+      "Browser ini berisi tugas dan statistik dari akun lain. Jika dilanjutkan, data itu akan ikut masuk ke akun yang baru dipilih. Pilih Batal untuk keluar tanpa mengubah apa pun.",
+      "Gabungkan data",
+      () => resolve(remember()),
+      { icon: "alert" },
+    );
+    elements.confirmDialog.addEventListener("close", () => setTimeout(() => resolve(false)), { once: true });
+  });
+}
+
 /* Navigation */
 
 const VIEW_ORDER = ["focus", "tasks", "stats", "settings"];
@@ -1700,7 +1970,7 @@ function setView(view, { focusTarget = null } = {}) {
 
 function requestModeChange(mode) {
   if (mode === state.mode) return;
-  if (state.isRunning && state.mode === "pomodoro") {
+  if (timerState() === "running" && state.mode === "pomodoro") {
     askConfirmation(
       `Pindah ke ${MODE_LABELS[mode]}?`,
       "Sesi fokus yang sedang berjalan akan dihentikan. Waktu fokus yang sudah berjalan tetap tercatat, tetapi sesi ini tidak dihitung selesai dan tidak menambah progres tugas.",
@@ -1771,7 +2041,7 @@ elements.taskPickList.addEventListener("keydown", (event) => {
 });
 [elements.ambienceQuick, elements.ambienceSettings].forEach((button) => button.addEventListener("click", () => openSheet(elements.ambienceSheet, button)));
 
-[elements.taskSheet, elements.ambienceSheet].forEach((sheet) => {
+[elements.taskSheet, elements.ambienceSheet, elements.accountSheet].forEach((sheet) => {
   sheet.addEventListener("cancel", (event) => { event.preventDefault(); closeSheet(sheet); });
   sheet.addEventListener("click", (event) => {
     if (event.target === sheet || event.target.closest("[data-close]")) closeSheet(sheet);
@@ -1934,7 +2204,7 @@ elements.historyList.addEventListener("change", (event) => {
   updateHistorySelection();
 });
 elements.selectAllHistory.addEventListener("change", () => {
-  visibleHistory().forEach((entry) => elements.selectAllHistory.checked ? selectedHistory.add(entry.id) : selectedHistory.delete(entry.id));
+  selectableHistory().forEach((entry) => elements.selectAllHistory.checked ? selectedHistory.add(entry.id) : selectedHistory.delete(entry.id));
   elements.historyList.querySelectorAll("[data-history-id]").forEach((checkbox) => { checkbox.checked = selectedHistory.has(checkbox.dataset.historyId); });
   updateHistorySelection();
 });
@@ -1955,7 +2225,7 @@ elements.deleteHistory.addEventListener("click", () => {
 });
 elements.exportHistory.addEventListener("click", () => {
   if (state.isRunning) runSecond();
-  const backup = { app: "Quiet Pomo", version: 3, exportedAt: new Date().toISOString(), current: state.stats, history: state.history };
+  const backup = { app: "Quiet Pomo", version: 3, exportedAt: new Date().toISOString(), current: state.stats, history: state.history.map((entry) => ({ ...entry, reason: entry.reason === "active" ? "day" : entry.reason })) };
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
@@ -2063,6 +2333,22 @@ elements.statusMessage.addEventListener("focusin", () => clearTimeout(toastTimeo
 elements.statusMessage.addEventListener("pointerleave", resumeStatusTimeout);
 elements.statusMessage.addEventListener("focusout", resumeStatusTimeout);
 
+/* Account */
+
+[elements.accountButton, elements.accountSettings].forEach((button) => button.addEventListener("click", () => {
+  setAccountError("");
+  Cloud.prepare();
+  openSheet(elements.accountSheet, button);
+}));
+elements.accountSheet.querySelectorAll("[data-sign-in]").forEach((button) => button.addEventListener("click", () => runAccountAction(button, () => Cloud.signIn(button.dataset.signIn))));
+elements.accountSheet.querySelectorAll("[data-link]").forEach((button) => button.addEventListener("click", () => runAccountAction(button, () => Cloud.link(button.dataset.link))));
+elements.accountSync.addEventListener("click", () => Cloud.syncNow());
+elements.accountSignOut.addEventListener("click", () => runAccountAction(elements.accountSignOut, async () => {
+  await Cloud.signOut();
+  closeSheet(elements.accountSheet);
+  showStatus("Kamu sudah keluar. Data tetap ada di browser ini.");
+}));
+
 /* Global */
 
 elements.notificationPermission.addEventListener("click", requestNotificationPermission);
@@ -2078,9 +2364,22 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-window.addEventListener("beforeunload", () => {
+// Leaving the page pauses the session, for this browser and for the account.
+window.addEventListener("pagehide", () => {
   if (state.isRunning) runSecond();
   saveState();
+  if (state.isRunning) recordChanges({ state: { ...state, isRunning: false } });
+  Cloud.flush();
+});
+window.addEventListener("pageshow", (event) => { if (event.persisted) { if (state.isRunning) runSecond(); saveState(); } });
+window.addEventListener("storage", (event) => {
+  if (event.key !== REPLICA_KEY || !event.newValue) return;
+  try {
+    const other = JSON.parse(event.newValue);
+    replica.uid = other.uid || null;
+    replica.linked = other.linked === true;
+    ingest(Sync.clean(other.doc));
+  } catch { /* A partial write from another tab is replaced by its next one. */ }
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) renderNotificationButton();
@@ -2103,7 +2402,24 @@ if (!ALARM_SOUNDS.some(([path]) => path === state.settings.alarmSound)) {
 if (!AMBIENT_SOUNDS.some(([path]) => path === state.settings.ambientSound)) {
   state.settings.ambientSound = DEFAULT_STATE.settings.ambientSound;
 }
+// A timer still running elsewhere is mirrored. One left running by this browser itself was
+// interrupted by a crash, so it stays paused at its last saved second.
+if (Sync.isRunning(replica.doc?.timer) && (replica.doc.timer.device !== thisDevice.device || Sync.isLive(replica.doc.timer, Date.now(), thisDevice.device))) adoptTimer();
+else if (replica.doc) recordChanges({ timerAt: replica.doc.timer?.at ?? 0 });
 render();
 setView("focus");
+renderAccount();
+Cloud.start({
+  getDoc: () => replica.doc,
+  ingest,
+  acceptAccount,
+  onSignedOut() {
+    if (!replica.linked) return;
+    replica.linked = false; // uid stays, so signing in again continues where it left off.
+    saveReplica();
+  },
+  onStatus: renderAccount,
+}, replica.linked);
 watchNotificationPermission();
+if ("serviceWorker" in navigator && window.isSecureContext && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 requestAnimationFrame(() => document.body.classList.add("is-ready"));

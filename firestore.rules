@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// Setiap orang hanya bisa membaca dan menulis satu dokumen miliknya sendiri.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow get, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v', 'data', 'updatedAt'])
+        && request.resource.data.v is int
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000
+        && request.resource.data.updatedAt == request.time;
+    }
+  }
+}
