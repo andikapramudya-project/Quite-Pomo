@@ -68,7 +68,7 @@ Pengaturan dikelompokkan menjadi Timer, Suara, Notifikasi, dan Tampilan.
 
 - **Tanda brand:** huruf Q yang sekaligus tomat dan jam. Ekor Q adalah jarum yang menunjuk menit 25 (150°), dan dua daun di atasnya menjadikannya tomat. Bentuk di header, `assets/logo.svg`, dan ikon aplikasi memakai geometri yang sama. Aturan lengkap ada di [`docs/MEREK.md`](docs/MEREK.md).
 - **Merah tomat (`--brand`):** hanya untuk logo dan tanda "sekarang": jarum penggaris menit, titik status saat fokus berjalan, titik mini-timer, dan penanda tugas yang sedang dikerjakan. Saat rehat, jarum memakai `--tone-rest`. Jangan dipakai untuk tombol, teks, atau pesan galat.
-- **Tombol notifikasi:** tile bergaris dengan radius `--r-sm` di sisi kanan header, berpasangan dengan logo di kiri. Bel memakai garis 1,75 px seperti ikon lain dan bilah pemukul datar. Status: belum aktif memakai bel bercoret berwarna `--muted`. Aktif memakai bel berwarna `--text` dengan titik `--tone-rest` di sudut tile. Saat diblokir, tidak didukung, atau butuh HTTPS, tombol disembunyikan dari header; penjelasannya ada di Pengaturan → Notifikasi.
+- **Tombol notifikasi:** tile bergaris dengan radius `--r-sm` di sisi kanan header, berpasangan dengan logo di kiri. Bel memakai garis 1,75 px seperti ikon lain dan bilah pemukul datar. Status: belum aktif memakai bel bercoret berwarna `--muted`. Aktif memakai bel berwarna `--text`. Saat diblokir, tidak didukung, atau butuh HTTPS, tombol disembunyikan dari header; penjelasannya ada di Pengaturan → Notifikasi.
 - **Ikon aplikasi:** `manifest.webmanifest` dan `assets/icons/` (32, 180 apple-touch, 192, 512, dan 512 maskable dengan logo di zona aman).
 - **Form tugas baru:** baris pertama berisi nama tugas dan tombol Tambah, baris kedua berisi stepper estimasi dan petunjuknya. Di bawah 480 px tombol Tambah menjadi ikon saja.
 - **Angka timer:** `min(10.5rem, 23vw, 19svh)` sehingga tetap proporsional saat ukuran huruf sistem diperbesar atau layar pendek.
@@ -132,7 +132,7 @@ Bagian ini menggantikan uraian di atas bila berbeda.
 - **Statistik:** angka dan grafik tampil lebih dulu tanpa kotak. Arsip harian dan cadangan dipindah ke bawah karena jarang dipakai.
 - **Pengaturan:** sembilan nada alarm dilipat menjadi satu baris. Judul kelompok memakai huruf biasa.
 - **Navigasi desktop:** tanpa latar bersama. Hanya bagian aktif yang diberi warna.
-- **Akun:** lingkaran di kanan atas, berpasangan dengan tile notifikasi. Setelah masuk, isinya inisial nama dengan titik status. Sesi yang berjalan di perangkat lain memakai tombol utama terisi "Lanjutkan di sini", bukan "Jeda", karena tindakannya berbeda.
+- **Akun:** lingkaran di kanan atas, berpasangan dengan tile notifikasi. Setelah masuk, isinya inisial nama tanpa titik status; keadaan sinkronisasi terbaca di tooltip dan panel Akun. Sesi yang berjalan di perangkat lain memakai tombol utama terisi "Lanjutkan di sini", bukan "Jeda", karena tindakannya berbeda.
 
 ## Batas perubahan
 

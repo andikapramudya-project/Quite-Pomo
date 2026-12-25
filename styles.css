@@ -203,12 +203,6 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .notify-button:hover::before { background: var(--surface-2); }
 .notify-button .icon { position: relative; width: 18px; height: 18px; color: var(--muted); transition: color var(--dur-quick) ease; }
 .notify-button:hover .icon, .notify-button[data-permission="granted"] .icon { color: var(--text); }
-.notify-dot {
-  position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--tone-rest); box-shadow: 0 0 0 2px var(--bg); opacity: 0; transform: scale(.4);
-  transition: opacity var(--dur-quick) ease, transform var(--dur-base) var(--ease-soft);
-}
-.notify-button[data-permission="granted"] .notify-dot { opacity: 1; transform: none; }
 .notify-button[data-permission="granted"]::before { border-color: var(--line); }
 
 /* Account: the same tile, filled with the owner's initial once signed in. */
@@ -222,10 +216,6 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .account-button[data-member="true"] .icon { display: none; }
 .account-button[data-member="true"] .account-initial { display: block; }
 .account-button[data-member="true"]::before { background: var(--surface-2); }
-.account-dot { position: absolute; right: 4px; bottom: 5px; width: 7px; height: 7px; box-sizing: content-box; border: 2px solid var(--bg); border-radius: 50%; background: var(--tone-rest); opacity: 0; transition: opacity var(--dur-quick) ease, background-color var(--dur-quick) ease; }
-.account-button[data-member="true"] .account-dot, .account-button[data-phase="offline"] .account-dot { opacity: 1; }
-.account-button[data-phase="offline"] .account-dot { background: var(--field-line); }
-.account-button[data-phase="error"] .account-dot { background: var(--danger); }
 
 .mini-timer { display: inline-flex; align-items: center; min-width: 0; padding: 0 0 0 var(--s-1); border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--shadow-1); }
 .mini-timer-open { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--hit); min-width: 0; padding: 0 var(--s-2) 0 var(--s-3); border-radius: var(--r-pill); }
