@@ -66,10 +66,10 @@ Pengaturan dikelompokkan menjadi Timer, Suara, Notifikasi, dan Tampilan.
 
 ## Ikon brand dan notifikasi
 
-- **Tanda brand:** huruf Q yang ekornya adalah jarum jam di menit 25 (150°). Cincin memakai `--text` dan jarum memakai `--brand`, jadi logo mengikuti tema dan serasi dengan ikon garis di header. Bentuk di header, `assets/logo.svg`, dan ikon aplikasi memakai geometri yang sama. Aturan lengkap ada di [`docs/MEREK.md`](docs/MEREK.md).
+- **Tanda brand:** huruf Q yang ekornya adalah jarum jam di menit 25 (150°). Cincin memakai `--text` dan jarum memakai `--brand`, jadi logo mengikuti tema dan serasi dengan ikon garis di header. Bentuk di header, `assets/logo.svg`, dan ikon aplikasi memakai geometri yang sama. Ikon tab memakai tile gelap dengan garis lebih tebal agar terbaca di tab terang maupun gelap. Aturan lengkap ada di [`docs/MEREK.md`](docs/MEREK.md).
 - **Merah tomat (`--brand`):** hanya untuk jarum pada logo dan tanda "sekarang": jarum penggaris menit, titik status saat fokus berjalan, titik mini-timer, dan penanda tugas yang sedang dikerjakan. Saat rehat, jarum memakai `--tone-rest`. Jangan dipakai untuk tombol, teks, atau pesan galat.
 - **Tombol notifikasi:** tile bergaris dengan radius `--r-sm` di sisi kanan header, berpasangan dengan logo di kiri. Bel memakai garis 1,75 px seperti ikon lain dan bilah pemukul datar. Status: belum aktif memakai bel bercoret berwarna `--muted`. Aktif memakai bel berwarna `--text`. Saat diblokir, tidak didukung, atau butuh HTTPS, tombol disembunyikan dari header; penjelasannya ada di Pengaturan → Notifikasi.
-- **Ikon aplikasi:** `manifest.webmanifest` dan `assets/icons/` (32, 180 apple-touch, 192, 512, dan 512 maskable dengan logo di zona aman).
+- **Ikon aplikasi:** `manifest.webmanifest` dan `assets/icons/` (ikon tab, 32, 180 apple-touch, 192, 512, 512 maskable dengan logo di zona aman, serta versi satu warna untuk bilah status Android dan ikon bertema).
 - **Form tugas baru:** baris pertama berisi nama tugas dan tombol Tambah, baris kedua berisi stepper estimasi dan petunjuknya. Di bawah 480 px tombol Tambah menjadi ikon saja.
 - **Angka timer:** `min(10.5rem, 23vw, 19svh)` sehingga tetap proporsional saat ukuran huruf sistem diperbesar atau layar pendek.
 - **Kartu "Sedang dikerjakan":** glyph 36 px (target untuk tugas, daun untuk rehat, stopwatch untuk fokus bebas), judul 15 px semibold maksimal dua baris, meta 12 px tabular (`Pomodoro 1/3 · Subtugas 2/4`), dan tombol Ganti tanpa bingkai.

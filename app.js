@@ -906,7 +906,7 @@ function notifyUser(completedMode) {
 // Chrome on Android only allows notifications from a service worker and throws otherwise, so a
 // failure here must never reach the timer.
 async function showNotification(title, body) {
-  const options = { body, icon: "assets/icons/icon-192.png", tag: "quiet-pomo-timer", renotify: true };
+  const options = { body, icon: "assets/icons/icon-192.png", badge: "assets/icons/badge-96.png", tag: "quiet-pomo-timer", renotify: true };
   try {
     const registration = await navigator.serviceWorker?.getRegistration();
     if (registration?.active) await registration.showNotification(title, options);

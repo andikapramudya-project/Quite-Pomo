@@ -3,7 +3,7 @@
 const CACHE = "quiet-pomo-v1";
 const SHELL = [
   "./", "styles.css", "app.js", "focus-data.js", "motion.js", "sync-core.js", "cloud.js", "firebase-config.js", "timer-worker.js",
-  "manifest.webmanifest", "assets/logo.svg", "assets/icons/icon-32.png", "assets/icons/icon-192.png", "assets/icons/apple-touch-icon.png",
+  "manifest.webmanifest", "favicon.ico", "assets/icons/favicon.svg", "assets/icons/icon-32.png", "assets/icons/badge-96.png", "assets/icons/icon-192.png", "assets/icons/apple-touch-icon.png",
   "assets/notification/victory.mp3",
 ];
 const VERSIONED = /^https:\/\/(fonts\.gstatic\.com\/|www\.gstatic\.com\/firebasejs\/)/;

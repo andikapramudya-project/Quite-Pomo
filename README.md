@@ -1,32 +1,21 @@
-<h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-nama-gelap.svg" />
-    <img src="assets/brand/logo-nama-terang.svg" width="330" alt="Quiet Pomo" />
-  </picture>
-</h1>
-
 <p align="center">
-  <strong>Satu hal, satu waktu.</strong><br />
-  Timer Pomodoro, daftar tugas, statistik fokus, suara latar, dan tema pribadi dalam satu aplikasi web ringan.
+  <a href="https://andikapramudya-project.github.io/Quite-Pomo/"><img src="assets/brand/spanduk.png" width="100%" alt="Quiet Pomo. Satu hal, satu waktu." /></a>
 </p>
 
 <p align="center">
-  <a href="https://andikapramudya-project.github.io/Quite-Pomo/"><strong>Buka aplikasi</strong></a> ·
-  <a href="#tampilan">Tampilan</a> ·
-  <a href="#fitur">Fitur</a> ·
-  <a href="#cara-pakai">Cara pakai</a> ·
-  <a href="#menjalankan-secara-lokal">Menjalankan</a> ·
-  <a href="#pengujian">Pengujian</a>
+  Timer Pomodoro yang tenang, dengan daftar tugas, statistik fokus, dan suara latar.<br />
+  Lanjutkan sesi yang sama di ponsel dan laptop.
 </p>
 
 <p align="center">
-  <img alt="HTML, CSS, JavaScript tanpa build" src="https://img.shields.io/badge/HTML%20%C2%B7%20CSS%20%C2%B7%20JS-tanpa%20build-1d1c19?style=flat-square" />
-  <img alt="Data lokal dengan sinkronisasi opsional" src="https://img.shields.io/badge/data-lokal%2C%20sinkron%20opsional-3b6656?style=flat-square" />
-  <img alt="Bisa dipasang sebagai aplikasi" src="https://img.shields.io/badge/PWA-bisa%20dipasang-615e56?style=flat-square" />
-  <img alt="Hosting GitHub Pages" src="https://img.shields.io/badge/hosting-GitHub%20Pages-615e56?style=flat-square" />
+  <img alt="Tanpa build: HTML, CSS, dan JavaScript" src="https://img.shields.io/badge/Tanpa%20build-HTML%2C%20CSS%2C%20JS-615e56?style=flat-square&labelColor=1d1c19" />
+  <img alt="Data lokal dengan sinkronisasi opsional" src="https://img.shields.io/badge/Data-lokal%2C%20sinkron%20opsional-615e56?style=flat-square&labelColor=1d1c19" />
+  <img alt="Bisa dipasang sebagai aplikasi" src="https://img.shields.io/badge/PWA-bisa%20dipasang-615e56?style=flat-square&labelColor=1d1c19" />
 </p>
 
----
+<p align="center">
+  <a href="https://andikapramudya-project.github.io/Quite-Pomo/"><strong>Buka aplikasi</strong></a> &nbsp;&nbsp; <a href="#tampilan">Tampilan</a> &nbsp;&nbsp; <a href="#fitur">Fitur</a> &nbsp;&nbsp; <a href="#cara-pakai">Cara pakai</a> &nbsp;&nbsp; <a href="#menjalankan-secara-lokal">Menjalankan</a> &nbsp;&nbsp; <a href="#pengujian">Pengujian</a> &nbsp;&nbsp; <a href="docs/MEREK.md">Panduan merek</a>
+</p>
 
 ## Ringkasan
 
@@ -195,8 +184,9 @@ sw.js                  Service worker: mode offline dan notifikasi di ponsel
 focus-data.js          Fungsi data: riwayat, arsip, pergantian hari, ekspor/impor
 timer-worker.js        Detak timer di Web Worker
 manifest.webmanifest   Manifest agar aplikasi bisa dipasang
+favicon.ico            Ikon tab untuk browser yang tidak mendukung SVG
 assets/                Logo, ikon aplikasi, suara latar, dan nada alarm
-docs/                  Panduan sinkronisasi dan screenshot
+docs/                  Panduan sinkronisasi, panduan merek, dan screenshot
 tests/                 Pengujian data dan pemeriksaan browser
 DESIGN.md              Arah desain, tokens, dan bahasa animasi
 ```
@@ -217,7 +207,7 @@ node tests/browser-smoke.mjs        # arsip dan reset, persistensi, filter, tema
 node tests/task-timer-import.mjs    # rehat, tugas dan subtugas, impor v2/v3, penjadwalan alarm, Worker
 node tests/header-icons.mjs         # ikon header dan alur izin notifikasi
 node tests/design-review.mjs        # 5 lebar layar × 3 tema, area sentuh, kontras palet, teks 200%, keyboard, animasi
-node tests/daily-use.mjs            # notifikasi Android, mode offline, perkiraan selesai
+node tests/daily-use.mjs            # notifikasi Android, ikon, mode offline, perkiraan selesai
 ```
 
 Pengujian sinkronisasi memakai emulator Firebase, jadi tidak membutuhkan proyek Firebase sungguhan (perlu Java, serta paket `firebase` dan `firebase-tools`):
