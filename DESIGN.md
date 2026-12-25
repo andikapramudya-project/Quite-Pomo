@@ -66,9 +66,10 @@ Pengaturan dikelompokkan menjadi Timer, Suara, Notifikasi, dan Tampilan.
 
 ## Ikon brand dan notifikasi
 
-- **Tanda brand:** tomat (simbol Pomodoro) di dalam tile bersudut 9/32. Badan tomat sekaligus menjadi dial timer: satu irisan dibuat transparan sebagai sisa waktu, mengingatkan pada timer dapur. Kelopak (sepal) dipisahkan dari badan oleh celah berwarna tile supaya tetap terbaca di 16 px. Warnanya mengikuti `--text` dan `--bg`, sehingga cocok di semua tema. `assets/logo.svg` (favicon) memakai bentuk yang sama.
-- **Tombol notifikasi:** tile bergaris dengan radius `--r-sm` di sisi kanan header, berpasangan dengan tile brand di kiri. Bel memakai garis 1,75 px seperti ikon lain dan bilah pemukul datar. Status: belum aktif memakai bel bercoret berwarna `--muted`. Aktif memakai bel berwarna `--text` dengan titik `--tone-rest` di sudut tile. Saat diblokir, tidak didukung, atau butuh HTTPS, tombol disembunyikan dari header; penjelasannya ada di Pengaturan → Notifikasi.
-- **Ikon aplikasi:** `manifest.webmanifest` dan `assets/icons/` (32, 180 apple-touch, 192, 512, dan 512 maskable dengan tomat di zona aman).
+- **Tanda brand:** huruf Q yang sekaligus tomat dan jam. Ekor Q adalah jarum yang menunjuk menit 25 (150°), dan dua daun di atasnya menjadikannya tomat. Bentuk di header, `assets/logo.svg`, dan ikon aplikasi memakai geometri yang sama. Aturan lengkap ada di [`docs/MEREK.md`](docs/MEREK.md).
+- **Merah tomat (`--brand`):** hanya untuk logo dan tanda "sekarang": jarum penggaris menit, titik status saat fokus berjalan, titik mini-timer, dan penanda tugas yang sedang dikerjakan. Saat rehat, jarum memakai `--tone-rest`. Jangan dipakai untuk tombol, teks, atau pesan galat.
+- **Tombol notifikasi:** tile bergaris dengan radius `--r-sm` di sisi kanan header, berpasangan dengan logo di kiri. Bel memakai garis 1,75 px seperti ikon lain dan bilah pemukul datar. Status: belum aktif memakai bel bercoret berwarna `--muted`. Aktif memakai bel berwarna `--text` dengan titik `--tone-rest` di sudut tile. Saat diblokir, tidak didukung, atau butuh HTTPS, tombol disembunyikan dari header; penjelasannya ada di Pengaturan → Notifikasi.
+- **Ikon aplikasi:** `manifest.webmanifest` dan `assets/icons/` (32, 180 apple-touch, 192, 512, dan 512 maskable dengan logo di zona aman).
 - **Form tugas baru:** baris pertama berisi nama tugas dan tombol Tambah, baris kedua berisi stepper estimasi dan petunjuknya. Di bawah 480 px tombol Tambah menjadi ikon saja.
 - **Angka timer:** `min(10.5rem, 23vw, 19svh)` sehingga tetap proporsional saat ukuran huruf sistem diperbesar atau layar pendek.
 - **Kartu "Sedang dikerjakan":** glyph 36 px (target untuk tugas, daun untuk rehat, stopwatch untuk fokus bebas), judul 15 px semibold maksimal dua baris, meta 12 px tabular (`Pomodoro 1/3 · Subtugas 2/4`), dan tombol Ganti tanpa bingkai.
@@ -79,7 +80,7 @@ Sumber: `:root` di `styles.css`. Warna tema di-*resolve* oleh `renderTheme()` di
 
 | Peran | Token |
 | --- | --- |
-| Warna | `--bg`, `--surface` (kartu), `--surface-2` (track/inset), `--surface-3`, `--text`, `--muted` (≥ 4,5:1), `--field-line` (batas input ≥ 3:1), `--line`, `--line-strong`, `--control`, `--on-control`, `--focus`, `--tone-focus`, `--tone-rest` (grafis ≥ 3:1), `--danger` (≥ 4,5:1), `--scrim` |
+| Warna | `--bg`, `--surface` (kartu), `--surface-2` (track/inset), `--surface-3`, `--text`, `--muted` (≥ 4,5:1), `--field-line` (batas input ≥ 3:1), `--line`, `--line-strong`, `--control`, `--on-control`, `--focus`, `--brand`, `--brand-leaf`, `--hand`, `--tone-focus`, `--tone-rest` (grafis ≥ 3:1), `--danger` (≥ 4,5:1), `--scrim` |
 | Tipografi | `--font-ui` Inter (fallback sistem), `--font-display` Newsreader (fallback Georgia). Skala 11/12/13/14/15/17/22/30 px. Timer `min(10.5rem, 23vw)` berbobot 300. |
 | Spasi | `--s-1 … --s-16` (kelipatan 4 px). Area sentuh `--hit` 44 px. |
 | Radius | `--r-xs` 6 · `--r-sm` 10 · `--r-md` 14 · `--r-lg` 20 · `--r-pill` |
@@ -121,6 +122,17 @@ Aturannya: animasi hanya memakai transform dan opacity (ditambah warna untuk tra
 - Status tidak bergantung pada warna saja: ada bentuk penanda, label, dan garis vs titik pada penggaris.
 - Toast memakai `role=status` dan mengumumkan selesainya sesi. Angka timer memakai `aria-live=off` supaya tidak berisik.
 - Layout tetap bisa dipakai pada teks 200% di lebar 320/390/768 px tanpa scroll horizontal.
+
+## Penyederhanaan Desember 2026
+
+Bagian ini menggantikan uraian di atas bila berbeda.
+
+- **Panggung fokus:** ringkasan hari ini menjadi satu baris empat kolom tanpa garis, sehingga muat di layar ponsel tanpa scroll. Kartu tugas aktif tidak lagi memakai ikon dan garis tepi. Chip suara latar menjadi teks biasa.
+- **Tugas:** daftar memakai garis pemisah tipis, bukan kartu. Hanya tugas aktif yang mendapat permukaan sendiri. Titik pomodoro dan ikon target dihapus karena mengulang teks "2/4 pomodoro". Estimasi untuk tugas baru muncul saat kolomnya dipakai.
+- **Statistik:** angka dan grafik tampil lebih dulu tanpa kotak. Arsip harian dan cadangan dipindah ke bawah karena jarang dipakai.
+- **Pengaturan:** sembilan nada alarm dilipat menjadi satu baris. Judul kelompok memakai huruf biasa.
+- **Navigasi desktop:** tanpa latar bersama. Hanya bagian aktif yang diberi warna.
+- **Akun:** lingkaran di kanan atas, berpasangan dengan tile notifikasi. Setelah masuk, isinya inisial nama dengan titik status. Sesi yang berjalan di perangkat lain memakai tombol utama terisi "Lanjutkan di sini", bukan "Jeda", karena tindakannya berbeda.
 
 ## Batas perubahan
 

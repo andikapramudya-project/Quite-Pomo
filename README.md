@@ -1,9 +1,12 @@
-<p align="center"><img src="assets/icons/icon-192.png" width="88" alt="Logo Quiet Pomo" /></p>
-
-<h1 align="center">Quiet Pomo</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-nama-gelap.svg" />
+    <img src="assets/brand/logo-nama-terang.svg" width="330" alt="Quiet Pomo" />
+  </picture>
+</h1>
 
 <p align="center">
-  Ruang tenang untuk mengerjakan satu hal pada satu waktu.<br />
+  <strong>Satu hal, satu waktu.</strong><br />
   Timer Pomodoro, daftar tugas, statistik fokus, suara latar, dan tema pribadi dalam satu aplikasi web ringan.
 </p>
 
@@ -18,7 +21,7 @@
 
 <p align="center">
   <img alt="HTML, CSS, JavaScript tanpa build" src="https://img.shields.io/badge/HTML%20%C2%B7%20CSS%20%C2%B7%20JS-tanpa%20build-1d1c19?style=flat-square" />
-  <img alt="Data tersimpan lokal" src="https://img.shields.io/badge/data-lokal%20di%20browser-3b6656?style=flat-square" />
+  <img alt="Data lokal dengan sinkronisasi opsional" src="https://img.shields.io/badge/data-lokal%2C%20sinkron%20opsional-3b6656?style=flat-square" />
   <img alt="Bisa dipasang sebagai aplikasi" src="https://img.shields.io/badge/PWA-bisa%20dipasang-615e56?style=flat-square" />
   <img alt="Hosting GitHub Pages" src="https://img.shields.io/badge/hosting-GitHub%20Pages-615e56?style=flat-square" />
 </p>
@@ -27,7 +30,7 @@
 
 ## Ringkasan
 
-Quiet Pomo adalah aplikasi Pomodoro berbasis web yang dirancang untuk fokus tanpa gangguan. Aplikasi ini tidak memerlukan akun, tidak memiliki server, dan tidak mengumpulkan data. Semua tugas, pengaturan, dan riwayat fokus tersimpan di browser kamu sendiri.
+Quiet Pomo adalah aplikasi Pomodoro berbasis web yang dirancang untuk fokus tanpa gangguan. Aplikasi ini langsung bisa dipakai tanpa akun, dan semua tugas, pengaturan, serta riwayat fokus tersimpan di browser kamu sendiri. Jika ingin melanjutkan di perangkat lain, kamu bisa masuk dengan akun Google atau GitHub.
 
 Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif berada di tengah, sedangkan alat pendukung seperti statistik dan pengaturan tersimpan rapi dan mudah dijangkau. Detail desain, design tokens, dan bahasa animasi ada di [DESIGN.md](DESIGN.md).
 
@@ -76,12 +79,12 @@ Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif ber
   <tr>
     <td><img src="docs/screenshots/ponsel-ganti-tugas.png" alt="Sheet untuk memilih tugas yang difokuskan" /></td>
     <td><img src="docs/screenshots/ponsel-fokus-sage.png" alt="Tema Sage di ponsel" /></td>
-    <td></td>
+    <td><img src="docs/screenshots/ponsel-akun.png" alt="Panel Akun untuk masuk dengan Google atau GitHub" /></td>
   </tr>
   <tr>
     <td align="center"><em>Pilih tugas tanpa meninggalkan timer</em></td>
     <td align="center"><em>Tema Sage</em></td>
-    <td></td>
+    <td align="center"><em>Masuk untuk menyinkronkan</em></td>
   </tr>
 </table>
 
@@ -95,6 +98,13 @@ Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif ber
 - Pilihan untuk memulai rehat atau sesi fokus berikutnya secara otomatis.
 - Hitungan berbasis timestamp dan berjalan di **Web Worker**, sehingga tetap akurat ketika tab berada di latar belakang.
 - Konfirmasi sebelum berpindah mode saat sesi fokus sedang berjalan, supaya progres tidak hilang karena salah tekan.
+
+### Sinkronisasi antarperangkat (opsional)
+
+- Masuk dengan **Google** atau **GitHub** untuk membawa timer, tugas, statistik, dan pengaturan ke ponsel dan laptop.
+- **Lanjutkan di sini** memindahkan sesi yang sedang berjalan ke perangkat yang kamu pegang.
+- Perubahan saat offline disimpan dulu, lalu digabungkan ketika kembali online tanpa menggandakan statistik.
+- Fitur ini aktif setelah Firebase disiapkan. Langkahnya ada di [docs/SINKRONISASI.md](docs/SINKRONISASI.md).
 
 ### Tugas
 
@@ -126,7 +136,7 @@ Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif ber
 - Layout responsif dari 320 px hingga layar lebar, tanpa scroll ke samping.
 - Navigasi keyboard penuh, fokus yang kembali ke tombol asal setelah dialog ditutup, dan area sentuh minimal 44 px.
 - Tetap nyaman dipakai dengan ukuran teks 200% dan menghormati pengaturan **kurangi gerakan** (*reduced motion*) dari sistem.
-- Bisa **dipasang di layar utama** ponsel atau laptop seperti aplikasi biasa.
+- Bisa **dipasang di layar utama** ponsel atau laptop seperti aplikasi biasa, dan tetap terbuka **tanpa internet** setelah kunjungan pertama. Suara latar yang belum pernah diputar tetap membutuhkan koneksi.
 
 ## Cara pakai
 
@@ -177,11 +187,16 @@ index.html             Struktur antarmuka: view Fokus, Tugas, Statistik, Pengatu
 styles.css             Design tokens, tema, layout responsif, dan animasi
 app.js                 Logika aplikasi (timer, tugas, audio, notifikasi, impor/ekspor) dan render tampilan
 motion.js              Helper animasi dengan dukungan reduced motion
+sync-core.js           Pencatatan dan penggabungan perubahan antarperangkat
+cloud.js               Login dan sinkronisasi lewat Firebase
+firebase-config.js     Konfigurasi Firebase (null = sinkronisasi mati)
+firestore.rules        Aturan akses data akun
+sw.js                  Service worker: mode offline dan notifikasi di ponsel
 focus-data.js          Fungsi data: riwayat, arsip, pergantian hari, ekspor/impor
 timer-worker.js        Detak timer di Web Worker
 manifest.webmanifest   Manifest agar aplikasi bisa dipasang
 assets/                Logo, ikon aplikasi, suara latar, dan nada alarm
-docs/screenshots/      Screenshot dokumentasi
+docs/                  Panduan sinkronisasi dan screenshot
 tests/                 Pengujian data dan pemeriksaan browser
 DESIGN.md              Arah desain, tokens, dan bahasa animasi
 ```
@@ -202,17 +217,25 @@ node tests/browser-smoke.mjs        # arsip dan reset, persistensi, filter, tema
 node tests/task-timer-import.mjs    # rehat, tugas dan subtugas, impor v2/v3, penjadwalan alarm, Worker
 node tests/header-icons.mjs         # ikon header dan alur izin notifikasi
 node tests/design-review.mjs        # 5 lebar layar × 3 tema, area sentuh, kontras palet, teks 200%, keyboard, animasi
+node tests/daily-use.mjs            # notifikasi Android, mode offline, perkiraan selesai
+```
+
+Pengujian sinkronisasi memakai emulator Firebase, jadi tidak membutuhkan proyek Firebase sungguhan (perlu Java, serta paket `firebase` dan `firebase-tools`):
+
+```sh
+npx firebase-tools emulators:exec --project demo-quiet-pomo "node tests/account-sync.mjs"
 ```
 
 Tambahkan `PLAYWRIGHT_CHANNEL=chromium` bila Chrome tidak terpasang. Argumen pertama boleh berisi path ke `playwright/index.mjs`.
 
 ## Data dan privasi
 
-- Semua data disimpan di `localStorage` browser dengan kunci `quiet-pomo-state-v1` dan tidak pernah dikirim ke server mana pun.
+- Semua data disimpan di `localStorage` browser dengan kunci `quiet-pomo-state-v1`. Tanpa masuk akun, data tidak pernah dikirim ke server mana pun.
+- Setelah masuk, salinannya disimpan di Firebase milik pengelola situs dan hanya bisa dibuka oleh akunmu. Yang dipakai hanya nama dan alamat email. Isi Gmail dan repositori tidak dibaca.
 - Menghapus data situs atau memakai mode penyamaran akan menghapus data tersebut. Gunakan **Ekspor** di halaman Statistik untuk membuat cadangan.
 - Halaman memuat font Inter dan Newsreader dari Google Fonts. Tanpa koneksi internet, font sistem dipakai sebagai gantinya.
 
 ## Batasan yang diketahui
 
 - Browser bisa membekukan tab yang lama tidak aktif, dan timer ikut berhenti saat komputer atau ponsel tidur. Untuk sesi penting, biarkan tab tetap terbuka dan layar menyala.
-- Data tidak tersinkron antarperangkat. Pindahkan data dengan fitur ekspor dan impor.
+- Alarm hanya berbunyi di perangkat yang menjalankan timer.
