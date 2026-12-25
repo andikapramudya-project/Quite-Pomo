@@ -25,7 +25,6 @@
   --scrim: rgba(29, 28, 25, .28);
   --shadow-tint: 29, 28, 25;
   --brand: #c93a26;
-  --brand-leaf: #3b6656;
   --tone: var(--tone-focus);
   --hand: var(--brand); /* The clock hand from the logo: marks "now" while focusing. */
 
@@ -167,10 +166,8 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; justify-self: start; min-height: var(--hit); padding-right: var(--s-2); border-radius: var(--r-sm); color: var(--text); font-family: var(--font-display); font-size: 1.375rem; font-weight: 500; line-height: 1; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
 .brand-mark { width: 32px; height: 32px; flex-shrink: 0; }
-.brand-mark :is(.bm-body, .bm-hand) { fill: none; stroke: var(--brand); }
-.brand-mark .bm-body { stroke-width: 9; }
-.brand-mark .bm-hand { stroke-width: 7.5; stroke-linecap: round; }
-.brand-mark .bm-leaf { fill: var(--brand-leaf); }
+.brand-mark :is(.bm-ring, .bm-hand) { fill: none; stroke: var(--text); stroke-width: 7.5; }
+.brand-mark .bm-hand { stroke: var(--brand); stroke-linecap: round; }
 .topbar-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); justify-self: end; min-width: 0; }
 
 .app-nav { display: flex; align-items: center; gap: var(--s-1); }
@@ -203,12 +200,6 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .notify-button:hover::before { background: var(--surface-2); }
 .notify-button .icon { position: relative; width: 18px; height: 18px; color: var(--muted); transition: color var(--dur-quick) ease; }
 .notify-button:hover .icon, .notify-button[data-permission="granted"] .icon { color: var(--text); }
-.notify-dot {
-  position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--tone-rest); box-shadow: 0 0 0 2px var(--bg); opacity: 0; transform: scale(.4);
-  transition: opacity var(--dur-quick) ease, transform var(--dur-base) var(--ease-soft);
-}
-.notify-button[data-permission="granted"] .notify-dot { opacity: 1; transform: none; }
 .notify-button[data-permission="granted"]::before { border-color: var(--line); }
 
 /* Account: the same tile, filled with the owner's initial once signed in. */
@@ -222,10 +213,6 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .account-button[data-member="true"] .icon { display: none; }
 .account-button[data-member="true"] .account-initial { display: block; }
 .account-button[data-member="true"]::before { background: var(--surface-2); }
-.account-dot { position: absolute; right: 4px; bottom: 5px; width: 7px; height: 7px; box-sizing: content-box; border: 2px solid var(--bg); border-radius: 50%; background: var(--tone-rest); opacity: 0; transition: opacity var(--dur-quick) ease, background-color var(--dur-quick) ease; }
-.account-button[data-member="true"] .account-dot, .account-button[data-phase="offline"] .account-dot { opacity: 1; }
-.account-button[data-phase="offline"] .account-dot { background: var(--field-line); }
-.account-button[data-phase="error"] .account-dot { background: var(--danger); }
 
 .mini-timer { display: inline-flex; align-items: center; min-width: 0; padding: 0 0 0 var(--s-1); border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--shadow-1); }
 .mini-timer-open { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--hit); min-width: 0; padding: 0 var(--s-2) 0 var(--s-3); border-radius: var(--r-pill); }

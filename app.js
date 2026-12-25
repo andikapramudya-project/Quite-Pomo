@@ -53,21 +53,21 @@ const THEME_TOKENS = {
     scheme: "light", bg: "#f6f5f1", surface: "#fdfcfa", surface2: "#ebe9e3", surface3: "#e2dfd7",
     text: "#1d1c19", muted: "#615e56", fieldLine: "#87837a", line: "rgba(29, 28, 25, .10)", lineStrong: "rgba(29, 28, 25, .2)",
     control: "#1d1c19", onControl: "#fbfaf7", toneFocus: "#1d1c19", toneRest: "#3b6656", danger: "#a3372a",
-    brand: "#c93a26", brandLeaf: "#3b6656",
+    brand: "#c93a26",
     scrim: "rgba(29, 28, 25, .28)", shadowTint: "29, 28, 25",
   },
   sage: {
     scheme: "light", bg: "#dfe8dc", surface: "#eef3ec", surface2: "#d0dbcc", surface3: "#c5d2c1",
     text: "#17251c", muted: "#43554a", fieldLine: "#647769", line: "rgba(23, 37, 28, .11)", lineStrong: "rgba(23, 37, 28, .22)",
     control: "#1d3527", onControl: "#f1f6ef", toneFocus: "#1d3527", toneRest: "#2b5a6a", danger: "#8f2f22",
-    brand: "#b23420", brandLeaf: "#2f6248",
+    brand: "#b23420",
     scrim: "rgba(23, 37, 28, .3)", shadowTint: "23, 37, 28",
   },
   ink: {
     scheme: "dark", bg: "#161719", surface: "#1e1f22", surface2: "#27292d", surface3: "#303237",
     text: "#f0efeb", muted: "#a9a7a0", fieldLine: "#7b7973", line: "rgba(240, 239, 235, .10)", lineStrong: "rgba(240, 239, 235, .2)",
     control: "#f0efeb", onControl: "#161719", toneFocus: "#f0efeb", toneRest: "#92c3b0", danger: "#f19484",
-    brand: "#f0705a", brandLeaf: "#92c3b0",
+    brand: "#f0705a",
     scrim: "rgba(0, 0, 0, .55)", shadowTint: "0, 0, 0",
   },
 };
@@ -524,7 +524,7 @@ function resolveCustomTokens(bg) {
     control: text, onControl: dark ? "#000000" : "#ffffff",
     toneFocus: text, toneRest: muted,
     danger: readableOn(surfaces, dark ? "#ff8a7a" : "#c0392b", text, 4.5),
-    brand: readableOn(surfaces, dark ? "#f0705a" : "#c93a26", text, 3), brandLeaf: readableOn(surfaces, dark ? "#92c3b0" : "#3b6656", text, 3),
+    brand: readableOn(surfaces, dark ? "#f0705a" : "#c93a26", text, 3),
     scrim: dark ? "rgba(0, 0, 0, .6)" : "rgba(0, 0, 0, .3)", shadowTint: "0, 0, 0",
   };
 }
@@ -542,7 +542,7 @@ function applyTokens(target, tokens) {
     "--text": tokens.text, "--muted": tokens.muted, "--field-line": tokens.fieldLine, "--line": tokens.line,
     "--line-strong": tokens.lineStrong, "--control": tokens.control, "--on-control": tokens.onControl,
     "--focus": tokens.text, "--tone-focus": tokens.toneFocus, "--tone-rest": tokens.toneRest,
-    "--danger": tokens.danger, "--brand": tokens.brand, "--brand-leaf": tokens.brandLeaf, "--scrim": tokens.scrim, "--shadow-tint": tokens.shadowTint,
+    "--danger": tokens.danger, "--brand": tokens.brand, "--scrim": tokens.scrim, "--shadow-tint": tokens.shadowTint,
   };
   Object.entries(map).forEach(([key, value]) => target.style.setProperty(key, value));
 }

@@ -4,7 +4,7 @@
 
 ## Logo
 
-Logo Quiet Pomo adalah huruf **Q** yang sekaligus menjadi tomat dan jam. Ekornya adalah jarum yang menunjuk menit ke-25, yaitu lama satu sesi Pomodoro. Dua daun di atasnya menjadikannya tomat.
+Logo Quiet Pomo adalah huruf **Q** yang ekornya menjadi jarum jam. Jarum itu menunjuk menit ke-25, yaitu lama satu sesi Pomodoro, dan menjadi satu-satunya bagian yang berwarna merah tomat.
 
 | Berkas | Dipakai untuk |
 | --- | --- |
@@ -16,20 +16,20 @@ Logo Quiet Pomo adalah huruf **Q** yang sekaligus menjadi tomat dan jam. Ekornya
 
 - Sisakan ruang kosong di sekeliling logo minimal selebar garis huruf Q.
 - Ukuran terkecil 16 px untuk tanda tunggal dan 110 px untuk logo dengan nama.
-- Di atas merah tomat, seluruh logo berwarna putih hangat.
-- Jangan memutar logo, memindahkan arah jarum, menghapus daun, atau menambah bayangan dan gradasi.
+- Pada ikon aplikasi, cincin berwarna putih hangat dan jarum `#f0705a` di atas warna tinta.
+- Bila hanya boleh satu warna, cincin dan jarum memakai warna yang sama.
+- Jangan memutar logo, memindahkan arah jarum, menukar warna cincin dan jarum, atau menambah bayangan dan gradasi.
 
 ## Warna
 
 | Nama | Latar terang | Sage | Latar gelap |
 | --- | --- | --- | --- |
 | Merah tomat | `#c93a26` | `#b23420` | `#f0705a` |
-| Hijau daun | `#3b6656` | `#2f6248` | `#92c3b0` |
-| Tinta | `#1d1c19` | | `#f0efeb` |
+| Tinta | `#1d1c19` | `#17251c` | `#f0efeb` |
 | Kertas | `#f6f5f1` | | |
-| Putih hangat, di atas merah | `#fffaf5` | | |
+| Putih hangat, pada ikon aplikasi | `#fffaf5` | | |
 
-Di dalam aplikasi, merah tomat hanya menandai "sekarang": jarum penggaris menit, titik status saat fokus berjalan, dan tugas yang sedang dikerjakan. Tombol dan teks tetap memakai warna tinta agar layar nyaman dilihat lama.
+Di dalam aplikasi, selain pada jarum logo, merah tomat hanya menandai "sekarang": jarum penggaris menit, titik status saat fokus berjalan, dan tugas yang sedang dikerjakan. Tombol dan teks tetap memakai warna tinta agar layar nyaman dilihat lama.
 
 ## Huruf
 
