@@ -608,6 +608,8 @@ dialog { color: var(--text); }
 .account-lead { margin-bottom: var(--s-1); font-family: var(--font-display); font-size: var(--text-xl); line-height: 1.25; }
 .account-actions, .account-links { display: flex; flex-direction: column; gap: var(--s-2); margin: var(--s-5) 0; }
 .account-links { margin: 0; padding-top: var(--s-4); border-top: 1px solid var(--line); }
+.account-held { margin-top: var(--s-4); }
+.account-held .button { width: 100%; text-decoration: none; min-height: 48px; margin-top: var(--s-3); }
 .account-actions .button, .account-links .button { min-height: 48px; background: var(--bg); }
 .account-card { display: flex; align-items: center; gap: var(--s-3); }
 .account-card .field-hint, .account-card strong { overflow-wrap: anywhere; }

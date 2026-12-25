@@ -23,6 +23,7 @@ Nilai pada langkah 8 memang terlihat oleh setiap pengunjung situs dan bukan kata
 ## Cara memakai
 
 - Tekan ikon akun di kanan atas, atau buka **Pengaturan → Akun**, lalu masuk. Lakukan hal yang sama di perangkat lain.
+- Bila browser menahan jendela masuk, panel Akun menampilkan tombol **Buka halaman masuk** yang membukanya di tab baru.
 - Data yang sudah ada di kedua perangkat digabungkan, bukan ditimpa.
 - Saat timer berjalan di laptop, ponsel menampilkan hitungan yang sama. **Lanjutkan di sini** memindahkan sesi ke ponsel, dan laptop berhenti menghitung.
 - **Hubungkan GitHub/Google** di panel Akun membuat kedua cara masuk membuka data yang sama. Tanpa dihubungkan, akun Google dan GitHub bisa dianggap sebagai dua akun berbeda.

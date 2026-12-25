@@ -15,8 +15,8 @@ const errors = [];
 const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome" });
 await mkdir("artifacts/sync", { recursive: true });
 
-async function open(name, options = {}, before = null) {
-  const context = await browser.newContext({ reducedMotion: "reduce", serviceWorkers: "block", timezoneId: "Asia/Jakarta", ...options });
+async function open(name, options = {}, before = null, host = browser) {
+  const context = await host.newContext({ reducedMotion: "reduce", serviceWorkers: "block", timezoneId: "Asia/Jakarta", ...options });
   await context.route("**/firebase-config.js", (route) => route.fulfill({
     contentType: "text/javascript",
     body: `globalThis.QUIET_POMO_FIREBASE = { apiKey: "demo", authDomain: "${project}.firebaseapp.com", projectId: "${project}", appId: "demo", emulator: { auth: 9099, firestore: 8085 } };`,
@@ -166,6 +166,43 @@ try {
   await first.page.reload(); // Reloading pauses the session at the same second instead of losing it.
   assert.equal(await read(first, () => timerState()), "paused");
 
+  // The sign-in window. Google's helper is replaced by a stand-in that takes longer than a click stays valid.
+  const strict = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome", ignoreDefaultArgs: ["--disable-popup-blocking"] });
+  try {
+    for (const refused of [false, true]) {
+      const desk = await open(refused ? "refused window" : "slow helper", { viewport: { width: 1280, height: 800 } }, refused ? () => { window.open = () => null; } : null, strict);
+      await desk.context.route("**/emulator/auth/handler**", (route) => route.fulfill({ contentType: "text/html", body: "Masuk" }));
+      await desk.context.route("https://apis.google.com/**", async (route) => {
+        if (!refused) await new Promise((resolve) => setTimeout(resolve, 6000));
+        await route.fulfill({ contentType: "text/javascript", body: `{
+          const frame = { restyle: async () => {}, ping: async (done) => done(), register: (name, handler) => { window.answerSignIn = handler; }, send: (type, message, done) => setTimeout(() => { try { done([{ webStorageSupport: true }]); } catch {} }) };
+          window.gapi = { load: (name, options) => options.callback(), iframes: { CROSS_ORIGIN_IFRAMES_FILTER: 1, Iframe: 1, getContext: () => ({ open: (options, ready) => ready(frame) }) } };
+          window[new URL(document.currentScript.src).searchParams.get("onload")]();
+        }` });
+      });
+      await desk.page.locator("#accountButton").click();
+      const opened = desk.context.waitForEvent("page", { timeout: 15000 });
+      opened.catch(() => {});
+      await desk.page.locator('[data-sign-in="google"]').click({ timeout: 15000 });
+      if (refused) {
+        await desk.page.locator("#accountHeldLink").waitFor();
+        await desk.page.screenshot({ path: "artifacts/sync/laptop-jendela-ditahan.png" });
+        await desk.page.locator("#accountHeldLink").click();
+      }
+      const popup = await opened;
+      await popup.waitForURL("**/emulator/auth/handler**");
+      assert.equal(await popup.evaluate(() => Boolean(window.opener)), true); // The answer travels through the opener.
+      await desk.page.evaluate(({ url, identity }) => window.answerSignIn({ authEvent: {
+        type: "signInViaPopup", eventId: new URL(url).searchParams.get("eventId"), sessionId: "session", postBody: "", tenantId: null, error: null,
+        urlResponse: `http://localhost/?providerId=google.com&id_token=${encodeURIComponent(JSON.stringify(identity))}`,
+      } }), { url: popup.url(), identity: { ...dika, sub: `google-window-${refused}`, email: `window-${refused}@example.com` } });
+      await synced(desk);
+      assert.equal(await desk.page.locator("#accountHeld").isVisible(), false);
+      assert.equal(await desk.page.locator("#accountError").isVisible(), false);
+      await desk.context.close();
+    }
+  } finally { await strict.close(); }
+
   assert.deepEqual(errors, []);
-  console.log("Account sync passed: join data, mirror and continue a session both ways, completion, offline edits, sleep, archive, reload, sign-out, account switch, security rules, two tabs.");
+  console.log("Account sync passed: join data, mirror and continue a session both ways, completion, offline edits, sleep, archive, reload, sign-out, account switch, security rules, two tabs, slow and refused sign-in windows.");
 } finally { await browser.close(); }
