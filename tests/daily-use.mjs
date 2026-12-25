@@ -30,6 +30,14 @@ try {
   await phone.page.waitForFunction(() => navigator.serviceWorker.controller);
   assert.equal(await phone.page.evaluate(() => showNotification("Sesi fokus selesai", "Rehat dulu")), true);
   assert.deepEqual(await phone.page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((item) => item.title)), ["Sesi fokus selesai"]);
+  assert.match(await phone.page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications())[0].badge), /badge-96\.png$/);
+  assert.deepEqual(await phone.page.evaluate(async () => { // Every icon the browser may pick must exist.
+    const manifest = await (await fetch("manifest.webmanifest")).json();
+    const paths = [...document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')].map((link) => link.getAttribute("href")).concat(manifest.icons.map((icon) => icon.src), "assets/icons/badge-96.png");
+    const missing = [];
+    for (const path of paths) { const image = new Image(); image.src = path; await image.decode().catch(() => missing.push(path)); }
+    return missing;
+  }), []);
   await phone.page.evaluate(() => addTask("Tetap ada", 1));
   await phone.context.setOffline(true);
   await phone.page.reload();
