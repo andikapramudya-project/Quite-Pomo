@@ -249,6 +249,8 @@ const elements = {
   accountGuest: $("#accountGuest"),
   accountMember: $("#accountMember"),
   accountError: $("#accountError"),
+  accountHeld: $("#accountHeld"),
+  accountHeldLink: $("#accountHeldLink"),
   accountAvatar: $("#accountAvatar"),
   accountName: $("#accountName"),
   accountEmail: $("#accountEmail"),
@@ -1905,6 +1907,22 @@ function setAccountError(message) {
   elements.accountError.hidden = !message;
 }
 
+// Set when the browser refused the sign-in window: a plain link is never treated as a pop-up.
+function showHeldPopup(url) {
+  elements.accountHeld.hidden = !url;
+  if (url) elements.accountHeldLink.href = url; else elements.accountHeldLink.removeAttribute("href");
+}
+
+// The sign-in window has to open right after the click, so wait until it can.
+async function prepareSignIn() {
+  const buttons = [...elements.accountSheet.querySelectorAll("[data-sign-in], [data-link]")];
+  const hold = (held) => buttons.forEach((button) => { if (!button.hasAttribute("aria-busy")) button.disabled = held; });
+  const waiting = setTimeout(() => hold(true), 0);
+  await Promise.race([Cloud.prepare(), new Promise((resolve) => setTimeout(resolve, 8000))]);
+  clearTimeout(waiting);
+  hold(false);
+}
+
 async function runAccountAction(button, action) {
   setAccountError("");
   button.disabled = true;
@@ -2337,7 +2355,7 @@ elements.statusMessage.addEventListener("focusout", resumeStatusTimeout);
 
 [elements.accountButton, elements.accountSettings].forEach((button) => button.addEventListener("click", () => {
   setAccountError("");
-  Cloud.prepare();
+  prepareSignIn();
   openSheet(elements.accountSheet, button);
 }));
 elements.accountSheet.querySelectorAll("[data-sign-in]").forEach((button) => button.addEventListener("click", () => runAccountAction(button, () => Cloud.signIn(button.dataset.signIn))));
@@ -2419,6 +2437,7 @@ Cloud.start({
     saveReplica();
   },
   onStatus: renderAccount,
+  onPopupHeld: showHeldPopup,
 }, replica.linked);
 watchNotificationPermission();
 if ("serviceWorker" in navigator && window.isSecureContext && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -13,6 +13,8 @@
 
   let handlers = null;
   let sdkPromise = null;
+  let popupReady = null;
+  let heldWindow = null;
   let user = null;
   let unsubscribe = null;
   let pushTimer = null;
@@ -33,12 +35,37 @@
     handlers?.onStatus({ ...status });
   }
 
+  /* Browsers only allow a new window within a few seconds of the click. If the window is refused
+   * anyway (slow connection, blocker extension), its address is offered as an ordinary link. The
+   * stand-in keeps Firebase waiting for the answer that the linked tab sends back. */
+  function makeResolver(auth, keep) {
+    return class extends auth.browserPopupRedirectResolver {
+      constructor() { super(); keep(this); }
+      async _openPopup(...details) {
+        const open = window.open;
+        window.open = (url, ...rest) => {
+          const opened = open.call(window, url, ...rest);
+          if (opened) return opened;
+          heldWindow = { closed: false, focus() {}, close() { this.closed = true; handlers.onPopupHeld(""); } };
+          handlers.onPopupHeld(String(url));
+          return heldWindow;
+        };
+        try { return await super._openPopup(...details); }
+        finally { window.open = open; }
+      }
+    };
+  }
+
   function loadSdk() {
     sdkPromise ||= (async () => {
       const [app, auth, store] = await Promise.all(["app", "auth", "firestore"].map((name) => import(`${SDK}/firebase-${name}.js`)));
       const { emulator, ...options } = config;
       const instance = app.initializeApp(options);
-      const authInstance = auth.getAuth(instance);
+      let resolver = null;
+      const authInstance = auth.initializeAuth(instance, {
+        persistence: [auth.indexedDBLocalPersistence, auth.browserLocalPersistence, auth.browserSessionPersistence],
+        popupRedirectResolver: makeResolver(auth, (created) => { resolver = created; }),
+      });
       authInstance.languageCode = "id";
       const db = store.getFirestore(instance);
       if (emulator) { // Automated tests only.
@@ -46,7 +73,7 @@
         store.connectFirestoreEmulator(db, "127.0.0.1", emulator.firestore);
       }
       auth.onAuthStateChanged(authInstance, (next) => { handleUser(next).catch(() => fail(new Error("sign-in"))); });
-      return { auth, authInstance, store, db };
+      return { auth, authInstance, store, db, resolver };
     })().catch((error) => { sdkPromise = null; throw error; });
     return sdkPromise;
   }
@@ -167,8 +194,21 @@
     }[error?.code] ?? "Belum bisa terhubung. Periksa koneksi internet, lalu coba lagi.";
   }
 
+  /* On computers Firebase loads Google's helper only after the click, which can use up the time the
+   * browser allows for opening a window. Load it while the panel opens instead. */
+  function preparePopup() {
+    popupReady ||= loadSdk().then(({ resolver, authInstance }) => resolver._initialize(authInstance)).catch(() => { popupReady = null; });
+    return popupReady;
+  }
+
+  function dropHeldWindow() {
+    heldWindow?.close();
+    heldWindow = null;
+  }
+
   // Resolves to "" when it worked or was cancelled, otherwise to a message for the user.
   async function withProvider(provider, linking) {
+    dropHeldWindow();
     try {
       const { auth, authInstance } = await loadSdk();
       const instance = provider === "google" ? new auth.GoogleAuthProvider() : new auth.GithubAuthProvider();
@@ -192,7 +232,7 @@
       window.addEventListener("offline", () => { if (user) fail({ code: "unavailable" }); });
       document.addEventListener("visibilitychange", () => { if (user && (document.hidden ? pushTimer : true)) push(); });
     },
-    prepare: () => { if (available) loadSdk().catch(() => {}); }, // Popups must open straight from the tap.
+    prepare: () => { dropHeldWindow(); return available ? preparePopup() : Promise.resolve(); },
     localChange(urgent) {
       if (!user) return;
       if (urgent) schedule(PUSH_DELAY);
