@@ -123,6 +123,7 @@ let historyPeriod = "1";
 let historyDate = "";
 let selectedHistory = new Set();
 let toastTimeout = null;
+let toastExit = null;
 let confirmAction = null;
 let confirmOpener = null;
 let notificationRequestPending = false;
@@ -145,11 +146,14 @@ const ui = {
   statusAction: null,
   sheetOpener: null,
   cycleFilled: -1,
+  tasksOpen: true,
+  full: false,
 };
 
 const $ = (selector) => document.querySelector(selector);
 const elements = {
   body: document.body,
+  stage: $("#stage"),
   timerDisplay: $("#timerDisplay"),
   timerTitle: $("#timerTitle"),
   timerStatusText: $("#timerStatusText"),
@@ -173,6 +177,10 @@ const elements = {
   cycleDots: $("#cycleDots"),
   navItems: document.querySelectorAll("[data-nav]"),
   navTaskBadge: $("#navTaskBadge"),
+  tasksToggle: $("#tasksToggle"),
+  tasksToggleCount: $("#tasksToggleCount"),
+  enterFull: $("#enterFull"),
+  exitFull: $("#exitFull"),
   miniTimer: $("#miniTimer"),
   miniTime: $("#miniTime"),
   miniLabel: $("#miniLabel"),
@@ -276,6 +284,7 @@ const elements = {
   themeColorMeta: document.querySelector('meta[name="theme-color"]'),
 };
 
+const PANEL_KEY = "quiet-pomo-panel"; // Only for this browser: a laptop's layout means nothing on a phone.
 const desktopQuery = window.matchMedia("(min-width: 1024px)");
 const isDesktop = () => desktopQuery.matches;
 
@@ -425,7 +434,12 @@ function ingest(remote) {
   }
   replica.doc = merged;
   saveReplica();
+  const previousDuration = modeDuration();
   Sync.apply(state, merged, acceptSetting);
+  if (state.isRunning && modeDuration() !== previousDuration) {
+    fitRemaining(previousDuration);
+    scheduleAlarm();
+  }
   if (timerChanged && !state.isRunning) adoptTimer();
   else if (following) refreshFollowing();
   else if (wasIdle) state.remainingSeconds = modeDuration();
@@ -770,6 +784,12 @@ function resetTimer() {
   render();
 }
 
+// A new length keeps the time already spent. At least a minute stays, so shortening never ends a session.
+function fitRemaining(previousDuration) {
+  const spent = Math.max(0, previousDuration - state.remainingSeconds);
+  state.remainingSeconds = spent ? Math.max(60, modeDuration() - spent) : modeDuration();
+}
+
 function applyDurationChange(key, value) {
   const previousDuration = modeDuration(state.mode);
   state.settings[key] = Math.max(1, Number(value) || DEFAULT_STATE.settings[key]);
@@ -777,11 +797,9 @@ function applyDurationChange(key, value) {
     render(); // The running session elsewhere keeps its own length.
     return;
   }
-  if (key === state.mode && !state.isRunning) {
-    state.remainingSeconds = modeDuration(state.mode);
-  } else if (key === state.mode) {
-    state.remainingSeconds = Math.min(state.remainingSeconds, previousDuration);
-    scheduleAlarm();
+  if (key === state.mode) {
+    fitRemaining(previousDuration);
+    if (state.isRunning) scheduleAlarm();
   }
   render();
 }
@@ -1270,14 +1288,15 @@ function renderFinishEstimate() {
   const interval = Math.max(2, state.settings.longBreakInterval);
   const longBreaks = Math.floor((state.cycleSessions % interval + pauses) / interval);
   const breaks = (pauses - longBreaks) * state.settings.shortBreak + longBreaks * state.settings.longBreak;
-  const date = new Date(Date.now() + (focus + breaks) * 60 * 1000);
+  // Count the current session from where it is: less for focus already done, more for a break still ahead.
+  const current = state.mode === "pomodoro" ? state.remainingSeconds - modeDuration() : state.remainingSeconds;
+  const date = new Date(Date.now() + ((focus + breaks) * 60 + current) * 1000);
   elements.finishEstimate.textContent = date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
   elements.finishEstimate.title = `${left} pomodoro tersisa dari semua tugas`;
 }
 
 function renderMiniTimer(status = timerState()) {
-  const onStage = ui.view === "focus" || (ui.view === "tasks" && isDesktop());
-  const visible = !onStage && status !== "idle";
+  const visible = !onStage() && status !== "idle";
   if (elements.miniTimer.hidden === visible) {
     elements.miniTimer.hidden = !visible;
     if (visible) Motion.enter(elements.miniTimer, { y: -4, duration: Motion.DURATION.base });
@@ -1426,6 +1445,7 @@ function buildTaskRow(task) {
       input.focus();
       return;
     }
+    input.value = "";
     task.subtasks.push({ id: FocusData.makeId(), name, completed: false });
     task.completed = false;
     if (!activeTask()) state.activeTaskId = task.id;
@@ -1445,6 +1465,8 @@ function renderTasks() {
     : "Belum ada tugas";
   elements.navTaskBadge.textContent = open.length ? String(open.length) : "";
   elements.navTaskBadge.hidden = !open.length;
+  elements.tasksToggleCount.textContent = elements.navTaskBadge.textContent;
+  renderPanelToggle(open.length);
 
   const signature = JSON.stringify([state.tasks, state.activeTaskId, [...expandedTasks], ui.doneCollapsed]);
   if (signature === ui.tasksSignature) return;
@@ -1454,8 +1476,11 @@ function renderTasks() {
   const focused = document.activeElement;
   const focusedRow = focused?.closest?.("[data-task-id]");
   const snapshot = focusedRow && (elements.taskList.contains(focusedRow) || elements.taskDoneList.contains(focusedRow))
-    ? { id: focusedRow.dataset.taskId, role: focused.dataset.role, value: focused.matches("input[type=text]") ? focused.value : null }
+    ? { id: focusedRow.dataset.taskId, role: focused.dataset.role, selection: focused.matches("input[type=text]") ? [focused.selectionStart, focused.selectionEnd] : null }
     : null;
+  // Half-written subtasks survive too, focused or not. A submitted one was cleared before this.
+  const drafts = [...document.querySelectorAll('[data-task-id] [data-role="subtask-input"]')]
+    .filter((input) => input.value).map((input) => [input.closest("[data-task-id]").dataset.taskId, input.value]);
 
   Motion.flip([elements.taskList, elements.taskDoneList], () => {
     elements.taskList.replaceChildren();
@@ -1478,12 +1503,16 @@ function renderTasks() {
   elements.taskDoneToggle.setAttribute("aria-expanded", String(!ui.doneCollapsed));
   elements.taskDoneList.hidden = ui.doneCollapsed;
 
+  drafts.forEach(([id, value]) => {
+    const input = document.querySelector(`[data-task-id="${CSS.escape(id)}"] [data-role="subtask-input"]`);
+    if (input) input.value = value;
+  });
   if (snapshot) {
     const row = document.querySelector(`[data-task-id="${CSS.escape(snapshot.id)}"]:not(.is-ghost)`);
     let target = snapshot.role ? row?.querySelector(`[data-role="${CSS.escape(snapshot.role)}"]`) : null;
-    if (target && snapshot.value !== null) target.value = snapshot.value;
     if (!target || target.disabled) target = row?.querySelector('[data-role="check"]') || elements.taskInput;
     target?.focus({ preventScroll: true });
+    if (snapshot.selection && target?.dataset.role === snapshot.role) target.setSelectionRange(...snapshot.selection);
   }
   if (elements.taskSheet.open) renderTaskPicker();
 }
@@ -1780,6 +1809,8 @@ function showStatus(message, action = null) {
   elements.statusAction.textContent = action?.label || "";
   const wasHidden = elements.statusMessage.hidden;
   elements.statusMessage.hidden = false;
+  toastExit?.cancel(); // A message on its way out must not take the new one with it.
+  toastExit = null;
   Motion.enter(elements.statusMessage, { y: wasHidden ? 10 : 4, duration: Motion.DURATION.base });
   resumeStatusTimeout();
 }
@@ -1790,8 +1821,8 @@ function hideStatus() {
   const toast = elements.statusMessage;
   if (toast.hidden) return;
   if (Motion.reduced() || typeof toast.animate !== "function") { toast.hidden = true; return; }
-  const exit = toast.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(6px)" }], { duration: Motion.DURATION.quick, easing: Motion.EASE.in });
-  exit.onfinish = () => { if (!ui.statusAction) toast.hidden = true; };
+  toastExit = toast.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(6px)" }], { duration: Motion.DURATION.quick, easing: Motion.EASE.in });
+  toastExit.onfinish = () => { toastExit = null; toast.hidden = true; };
 }
 
 function resumeStatusTimeout() {
@@ -1831,10 +1862,11 @@ function openSheet(sheet, opener = document.activeElement) {
   focusTarget?.focus();
 }
 
-function closeSheet(sheet) {
+function closeSheet(sheet, after) {
   const opener = ui.sheetOpener;
   ui.sheetOpener = null;
-  closeDialogAnimated(sheet);
+  closeDialogAnimated(sheet, after);
+  if (after) return; // It decides where focus goes, once the sheet no longer holds it.
   if (opener?.isConnected && !opener.closest("[hidden]")) opener.focus();
 }
 
@@ -1963,6 +1995,8 @@ const VIEW_ORDER = ["focus", "tasks", "stats", "settings"];
 function setView(view, { focusTarget = null } = {}) {
   if (!VIEW_ORDER.includes(view)) return;
   const previous = ui.view;
+  if (view !== "focus") setFull(false);
+  if (view === "tasks" && isDesktop()) setTasksOpen(true);
   ui.view = view;
   elements.body.dataset.view = view;
   const effective = isDesktop() && view === "tasks" ? "focus" : view;
@@ -1984,6 +2018,72 @@ function setView(view, { focusTarget = null } = {}) {
   }
   if (focusTarget) focusTarget.focus({ preventScroll: !isDesktop() ? false : true });
   if (focusTarget && isDesktop()) focusTarget.scrollIntoView({ block: "nearest", behavior: Motion.reduced() ? "auto" : "smooth" });
+}
+
+/* Desktop stage: the task panel folds away, and full screen leaves only the timer. */
+
+const onStage = () => ui.view === "focus" || (ui.view === "tasks" && isDesktop());
+
+// Slide the timer from where it was to its new centre instead of jumping there.
+function moveStage(change) {
+  const stage = elements.stage.getBoundingClientRect();
+  const digits = elements.timerDisplay.getBoundingClientRect();
+  change();
+  if (!stage.width || Motion.reduced() || typeof elements.stage.animate !== "function") return;
+  const nextStage = elements.stage.getBoundingClientRect();
+  const nextDigits = elements.timerDisplay.getBoundingClientRect();
+  const x = stage.left + stage.width / 2 - nextStage.left - nextStage.width / 2;
+  const y = stage.top - nextStage.top;
+  const timing = { duration: Motion.DURATION.slow, easing: Motion.EASE.inOut };
+  elements.stage.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], timing);
+  elements.timerDisplay.animate([{ transform: `scale(${digits.width / nextDigits.width})` }, { transform: "none" }], timing);
+}
+
+function renderPanelToggle(count = state.tasks.filter((task) => !task.completed).length) {
+  const { tasksToggle, tasksToggleCount } = elements;
+  tasksToggle.setAttribute("aria-expanded", String(ui.tasksOpen));
+  tasksToggle.setAttribute("aria-label", ui.tasksOpen ? "Ciutkan panel tugas" : `Tampilkan panel tugas${count ? `, ${count} tugas aktif` : ""}`);
+  tasksToggle.dataset.tooltip = ui.tasksOpen ? "Ciutkan panel (T)" : "Tampilkan tugas (T)";
+  tasksToggleCount.hidden = ui.tasksOpen || !count;
+}
+
+function setTasksOpen(open) {
+  if (ui.tasksOpen === open) return;
+  ui.tasksOpen = open;
+  try { localStorage.setItem(PANEL_KEY, open ? "open" : "closed"); } catch { /* The choice lasts until the page closes. */ }
+  const panel = document.getElementById("view-tasks");
+  if (!open && panel.contains(document.activeElement)) elements.tasksToggle.focus({ preventScroll: true });
+  moveStage(() => { elements.body.dataset.tasks = open ? "open" : "closed"; });
+  renderPanelToggle();
+  if (open && isDesktop() && !ui.full) Motion.enter(panel, { x: 32, y: 0, duration: Motion.DURATION.slow });
+}
+
+function setFull(full) {
+  if (ui.full === full) return;
+  if (full) setView("focus");
+  ui.full = full;
+  const hadFocus = document.activeElement === elements.enterFull || document.activeElement === elements.exitFull;
+  moveStage(() => { elements.body.dataset.full = String(full); });
+  if (full) {
+    // Without permission for real full screen the clean view still fills the window.
+    document.documentElement.requestFullscreen?.({ navigationUI: "hide" })?.catch(() => {});
+  } else if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+  if (hadFocus) (full ? elements.exitFull : elements.enterFull).focus({ preventScroll: true });
+  wakeStage();
+}
+
+// In full screen the controls step back while the timer runs, and return with any movement or key.
+let quietTimeout = null;
+function wakeStage() {
+  clearTimeout(quietTimeout);
+  elements.body.dataset.quiet = "false";
+  if (!ui.full) return;
+  quietTimeout = setTimeout(() => {
+    const busy = timerState() !== "running" || document.querySelector("dialog[open], .stage :focus-visible, .exit-full:focus-visible");
+    if (busy) wakeStage(); else elements.body.dataset.quiet = "true";
+  }, 3000);
 }
 
 function requestModeChange(mode) {
@@ -2046,8 +2146,7 @@ elements.changeTask.addEventListener("click", () => {
   openSheet(elements.taskSheet, elements.changeTask);
 });
 elements.taskSheetManage.addEventListener("click", () => {
-  closeSheet(elements.taskSheet);
-  setView("tasks", { focusTarget: elements.taskInput });
+  closeSheet(elements.taskSheet, () => setView("tasks", { focusTarget: elements.taskInput }));
 });
 elements.taskPickList.addEventListener("keydown", (event) => {
   const options = [...elements.taskPickList.querySelectorAll(".pick-option")];
@@ -2065,6 +2164,12 @@ elements.taskPickList.addEventListener("keydown", (event) => {
     if (event.target === sheet || event.target.closest("[data-close]")) closeSheet(sheet);
   });
 });
+
+elements.tasksToggle.addEventListener("click", () => setTasksOpen(!ui.tasksOpen));
+elements.enterFull.addEventListener("click", () => setFull(true));
+elements.exitFull.addEventListener("click", () => setFull(false));
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setFull(false); });
+["pointermove", "pointerdown", "keydown"].forEach((type) => window.addEventListener(type, () => { if (ui.full) wakeStage(); }, { passive: true }));
 
 /* Task form */
 
@@ -2375,6 +2480,13 @@ window.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   if (document.querySelector("dialog[open]")) return;
   const target = event.target;
+  const writing = target.closest?.("input, textarea, select, [contenteditable]");
+  if (!writing && !event.shiftKey && (isDesktop() || ui.full)) {
+    const key = event.key.toLowerCase();
+    if (key === "f") { event.preventDefault(); setFull(!ui.full); return; }
+    if (key === "t" && onStage() && !ui.full) { event.preventDefault(); setTasksOpen(!ui.tasksOpen); return; }
+    if (key === "escape" && ui.full) { setFull(false); return; }
+  }
   const typing = target.closest?.("input, textarea, select, button, [contenteditable], a, [role=radio], [role=checkbox]");
   if (event.code === "Space" && !typing && (ui.view === "focus" || isDesktop())) {
     event.preventDefault();
@@ -2424,6 +2536,8 @@ if (!AMBIENT_SOUNDS.some(([path]) => path === state.settings.ambientSound)) {
 // interrupted by a crash, so it stays paused at its last saved second.
 if (Sync.isRunning(replica.doc?.timer) && (replica.doc.timer.device !== thisDevice.device || Sync.isLive(replica.doc.timer, Date.now(), thisDevice.device))) adoptTimer();
 else if (replica.doc) recordChanges({ timerAt: replica.doc.timer?.at ?? 0 });
+try { ui.tasksOpen = localStorage.getItem(PANEL_KEY) !== "closed"; } catch { /* Open by default. */ }
+elements.body.dataset.tasks = ui.tasksOpen ? "open" : "closed";
 render();
 setView("focus");
 renderAccount();

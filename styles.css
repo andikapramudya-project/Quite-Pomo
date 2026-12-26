@@ -179,7 +179,7 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .nav-item .icon { width: 18px; height: 18px; }
 .nav-item:hover { color: var(--text); }
 .nav-item[aria-current="page"] { background: var(--surface-2); color: var(--text); font-weight: 600; }
-.nav-item-tasks { display: none; }
+.nav-item-tasks, .panel-toggle, .stage-toggle, .exit-full { display: none; }
 .nav-badge { display: none; }
 
 [data-tooltip] { position: relative; }
@@ -225,7 +225,7 @@ body[data-timer="paused"] .mini-dot { background: transparent; box-shadow: inset
 .mini-timer-toggle:active { transform: scale(.92); }
 .mini-timer-toggle .icon { width: 16px; height: 16px; }
 
-.views { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: var(--s-4) var(--s-6) var(--s-12); padding-left: max(var(--s-6), env(safe-area-inset-left)); padding-right: max(var(--s-6), env(safe-area-inset-right)); }
+.views { position: relative; flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: var(--s-4) var(--s-6) var(--s-12); padding-left: max(var(--s-6), env(safe-area-inset-left)); padding-right: max(var(--s-6), env(safe-area-inset-right)); }
 .view { display: none; min-width: 0; }
 body[data-view="focus"] .view-focus,
 body[data-view="tasks"] .view-tasks,
@@ -267,7 +267,7 @@ body[data-timer="running"] .timer-status { color: var(--text); }
 .timer-display {
   font-size: min(10.5rem, 23vw, 19svh); font-weight: 300; line-height: 1; letter-spacing: -.045em;
   font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "cv11" 1, "ss01" 0; white-space: nowrap;
-  color: var(--text); padding: 0 .04em; transition: opacity var(--dur-base) ease, color var(--dur-slow) ease;
+  color: var(--text); padding: 0 .085em 0 .04em; /* Evens out the last digit's negative letter-spacing. */ transition: opacity var(--dur-base) ease, color var(--dur-slow) ease;
 }
 body[data-rest="true"] .timer-display { color: var(--tone-rest); }
 body[data-timer="paused"] .timer-display { opacity: .55; }
@@ -638,9 +638,64 @@ dialog { color: var(--text); }
   body[data-view="focus"] .views, body[data-view="tasks"] .views { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); gap: var(--s-12); align-items: start; }
   body[data-view="focus"] .view-tasks, body[data-view="tasks"] .view-focus { display: block; }
   body[data-view="focus"] .view-focus, body[data-view="tasks"] .view-focus { display: grid; }
-  .view-focus { position: sticky; top: var(--topbar-h); place-items: center; min-height: calc(100dvh - var(--topbar-h) - var(--s-12)); }
+  .view-focus { position: sticky; top: var(--topbar-h); place-items: center; min-height: calc(100dvh - var(--topbar-h) - var(--s-16)); }
   .view-tasks { padding: var(--s-6) 0 0; min-height: calc(100dvh - var(--topbar-h) - var(--s-16)); }
   .view-tasks .view-title { font-size: 1.625rem; }
+  .view-tasks .view-header { padding-right: var(--s-16); }
+
+  /* Folded panel: one column, so the timer sits on the exact centre line of the window. */
+  body[data-tasks="closed"][data-view="focus"] .views, body[data-tasks="closed"][data-view="tasks"] .views { grid-template-columns: minmax(0, 1fr); }
+  body[data-tasks="closed"] .view-tasks.view { display: none; }
+  body[data-tasks="closed"] .timer-display { font-size: min(13rem, 23vw, 23svh); }
+  body[data-tasks="closed"] .ruler { width: min(100%, 520px); }
+
+  .stage-toggle { display: inline-grid; }
+  /* One button that stays in the same corner: in the panel's header, or alone once it is folded. */
+  body:is([data-view="focus"], [data-view="tasks"]) .panel-toggle {
+    position: absolute; z-index: 1; top: calc(var(--s-4) + var(--s-6)); right: max(var(--s-6), env(safe-area-inset-right));
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-width: var(--hit); min-height: var(--hit);
+    border-radius: var(--r-pill); color: var(--text); font-size: var(--text-sm); font-weight: 500;
+    transition: background-color var(--dur-quick) ease;
+  }
+  .panel-toggle:hover { background: var(--surface-2); }
+  .panel-toggle .icon { width: 20px; height: 20px; }
+  body[data-tasks="closed"] .panel-toggle { padding: 0 var(--s-4); }
+  body:not([data-tasks="closed"]) .panel-toggle-label { display: none; }
+  .panel-toggle-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+}
+
+/* Laptop browsers leave little height: tighten the gaps so the whole stage fits. */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .timer-status { margin-top: var(--s-5); }
+  .context { margin-top: var(--s-4); }
+  .controls { margin-top: var(--s-5); }
+  .ambience-chip { margin-top: var(--s-2); }
+  .today-strip { margin-top: var(--s-3); }
+  .views { padding-top: var(--s-2); padding-bottom: var(--s-2); }
+  .view-focus { min-height: calc(100dvh - var(--topbar-h) - var(--s-4)); }
+}
+@media (min-width: 1024px) and (max-height: 680px) {
+  .timer-display, body[data-tasks="closed"] .timer-display { font-size: min(10.5rem, 23vw, 15svh); }
+  .control-primary { min-height: 52px; }
+  .control-icon { width: 44px; height: 44px; }
+}
+
+/* ───────── Full screen: only the timer ───────── */
+body[data-full="true"] :is(.topbar, .panel-toggle, .view-tasks, .today-strip) { display: none !important; }
+body[data-full="true"] .views { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; max-width: none; padding: var(--s-6); align-content: center; align-items: center; }
+body[data-full="true"] .view-focus.view { position: static; display: grid; place-items: center; min-height: 0; }
+body[data-full="true"] .stage { max-width: none; padding: 0; }
+body[data-full="true"] .timer-display { font-size: min(24rem, 25vw, 34svh); }
+body[data-full="true"] .ruler { width: min(100%, 60vw, 80svh); margin-top: var(--s-6); }
+body[data-full="true"] .exit-full { display: inline-grid; position: fixed; z-index: 1; top: max(var(--s-4), env(safe-area-inset-top)); right: max(var(--s-4), env(safe-area-inset-right)); }
+body[data-full="true"] :is(.mode-switch, .controls, .ambience-chip, .context-action, .exit-full) { transition: opacity var(--dur-slow) ease; }
+body[data-full="true"][data-quiet="true"] { cursor: none; }
+body[data-full="true"][data-quiet="true"] :is(.mode-switch, .controls, .ambience-chip, .context-action, .exit-full) { opacity: 0; pointer-events: none; }
+
+@media (max-height: 680px) {
+  body[data-full="true"] .views { padding: var(--s-3); }
+  body[data-full="true"] .timer-display { font-size: min(24rem, 25vw, 28svh); }
+  body[data-full="true"] .ruler { margin-top: var(--s-4); }
 }
 
 /* ───────── Tablet & mobile < 1024: bottom navigation ───────── */

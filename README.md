@@ -33,9 +33,13 @@ Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif ber
   <img src="docs/screenshots/laptop-fokus.png" alt="Quiet Pomo di laptop: timer berjalan di kiri dan daftar tugas di kanan" width="100%" />
 </p>
 
-<p align="center"><em>Fokus: timer di kiri dan daftar tugas yang selalu terlihat di kanan.</em></p>
+<p align="center"><em>Fokus: timer di kiri dan daftar tugas di kanan, yang bisa diciutkan.</em></p>
 
 <table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/laptop-fokus-tengah.png" alt="Panel tugas diciutkan, timer tepat di tengah layar" /></td>
+    <td width="50%"><img src="docs/screenshots/laptop-layar-penuh.png" alt="Mode layar penuh yang hanya menampilkan timer" /></td>
+  </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/laptop-statistik.png" alt="Halaman statistik dengan metrik dan grafik 7 hari" /></td>
     <td width="50%"><img src="docs/screenshots/laptop-pengaturan.png" alt="Halaman pengaturan timer dan suara" /></td>
@@ -136,13 +140,15 @@ Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif ber
 
 | Perangkat | Navigasi |
 | --- | --- |
-| Laptop dan desktop (≥ 1024 px) | Timer dan daftar tugas tampil berdampingan. **Statistik** dan **Pengaturan** ada di navigasi atas. Saat kamu membuka halaman lain, mini-timer di header tetap menampilkan waktu beserta tombol jeda. |
+| Laptop dan desktop (≥ 1024 px) | Timer dan daftar tugas tampil berdampingan. Panel tugas bisa diciutkan agar timer berada tepat di tengah, dan tombol layar penuh hanya menyisakan timer. **Statistik** dan **Pengaturan** ada di navigasi atas. Saat kamu membuka halaman lain, mini-timer di header tetap menampilkan waktu beserta tombol jeda. |
 | Tablet dan ponsel | Navigasi bawah berisi **Fokus · Tugas · Statistik · Pengaturan**. Ganti tugas dan suara latar dibuka sebagai panel dari bawah, tanpa meninggalkan timer. |
 
 | Pintasan | Fungsi |
 | --- | --- |
 | <kbd>Spasi</kbd> | Mulai atau jeda timer, saat kursor tidak berada di kolom isian |
-| <kbd>Esc</kbd> | Tutup dialog atau panel |
+| <kbd>T</kbd> | Ciutkan atau tampilkan panel tugas (desktop) |
+| <kbd>F</kbd> | Masuk atau keluar dari layar penuh (desktop) |
+| <kbd>Esc</kbd> | Tutup dialog atau panel, atau keluar dari layar penuh |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> | Pindah mode timer ketika pilihan mode sedang difokuskan |
 
 ### Memasang sebagai aplikasi
@@ -208,6 +214,7 @@ node tests/task-timer-import.mjs    # rehat, tugas dan subtugas, impor v2/v3, pe
 node tests/header-icons.mjs         # ikon header dan alur izin notifikasi
 node tests/design-review.mjs        # 5 lebar layar × 3 tema, area sentuh, kontras palet, teks 200%, keyboard, animasi
 node tests/daily-use.mjs            # notifikasi Android, ikon, mode offline, perkiraan selesai
+node tests/desktop-focus.mjs        # panel tugas yang diciutkan, layar penuh, draf subtugas, perubahan durasi
 ```
 
 Pengujian sinkronisasi memakai emulator Firebase, jadi tidak membutuhkan proyek Firebase sungguhan (perlu Java, serta paket `firebase` dan `firebase-tools`):
