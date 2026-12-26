@@ -6,7 +6,7 @@ Quiet Pomo adalah ruang untuk mengerjakan satu hal pada satu waktu. Arah desain 
 
 | Lebar | Navigasi | Isi |
 | --- | --- | --- |
-| ≥ 1024 px | Navigasi atas: Fokus · Statistik · Pengaturan | **Fokus** terdiri dari dua kolom. Kiri: panggung timer yang *sticky*. Kanan: daftar tugas yang selalu terlihat. Statistik dan Pengaturan adalah view tersendiri. |
+| ≥ 1024 px | Navigasi atas: Fokus · Statistik · Pengaturan | **Fokus** terdiri dari dua kolom. Kiri: panggung timer yang *sticky*. Kanan: daftar tugas yang bisa diciutkan (<kbd>T</kbd>). Saat diciutkan, timer berada tepat di garis tengah jendela dan sedikit lebih besar. Pilihan ini disimpan per browser (`quiet-pomo-panel`) dan tidak ikut sinkronisasi. Layar penuh (<kbd>F</kbd>) hanya menyisakan timer. Setelah 3 detik tanpa gerakan saat timer berjalan, tombolnya memudar. Statistik dan Pengaturan adalah view tersendiri. |
 | < 1024 px | Navigasi bawah: Fokus · Tugas · Statistik · Pengaturan | Setiap bagian adalah view penuh yang dirancang untuk ibu jari. Badge di Tugas menunjukkan jumlah tugas aktif. |
 
 Drawer lama dihapus. Drawer menutupi timer dan meng-*inert* seluruh halaman, sementara tugas (dipakai setiap sesi) setara bobotnya dengan pengaturan (jarang dipakai). Sebagai gantinya:
