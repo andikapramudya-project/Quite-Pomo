@@ -33,7 +33,7 @@ Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif ber
   <img src="docs/screenshots/laptop-fokus.png" alt="Quiet Pomo di laptop: timer berjalan di kiri dan daftar tugas di kanan" width="100%" />
 </p>
 
-<p align="center"><em>Fokus: timer di kiri dan daftar tugas yang selalu terlihat di kanan.</em></p>
+<p align="center"><em>Fokus: timer di kiri dan daftar tugas di kanan, yang bisa diciutkan.</em></p>
 
 <table>
   <tr>

@@ -267,7 +267,7 @@ body[data-timer="running"] .timer-status { color: var(--text); }
 .timer-display {
   font-size: min(10.5rem, 23vw, 19svh); font-weight: 300; line-height: 1; letter-spacing: -.045em;
   font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "cv11" 1, "ss01" 0; white-space: nowrap;
-  color: var(--text); padding: 0 .04em; transition: opacity var(--dur-base) ease, color var(--dur-slow) ease;
+  color: var(--text); padding: 0 .085em 0 .04em; /* Evens out the last digit's negative letter-spacing. */ transition: opacity var(--dur-base) ease, color var(--dur-slow) ease;
 }
 body[data-rest="true"] .timer-display { color: var(--tone-rest); }
 body[data-timer="paused"] .timer-display { opacity: .55; }
