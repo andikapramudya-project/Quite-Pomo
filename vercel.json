@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "functions": {
+    "api/alarm-deliver.mjs": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "alarms" }]
+    }
+  }
+}

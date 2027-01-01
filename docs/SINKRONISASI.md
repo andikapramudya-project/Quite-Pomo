@@ -38,7 +38,7 @@ Nilai pada langkah 8 memang terlihat oleh setiap pengunjung situs dan bukan kata
 | Statistik | Setiap perangkat punya penghitung sendiri dan totalnya dijumlahkan, sehingga tidak ada waktu yang terhitung dua kali. |
 | Timer | Tindakan terbaru menang. Hanya satu perangkat yang menghitung waktu fokus dan membunyikan alarm. |
 
-Perangkat yang menjalankan timer memberi kabar setiap 30 detik. Bila tidak ada kabar selama 90 detik (laptop ditutup atau koneksi putus), perangkat lain menampilkan sesi itu sebagai terhenti pada detik terakhir yang tercatat, dan kamu bisa melanjutkannya.
+Perangkat yang menjalankan timer memberi kabar setiap 30 detik. Ponsel berhenti memberi kabar ketika kamu membuka aplikasi lain, tetapi sesinya tetap berjalan sampai waktunya habis, dan perangkat lain tetap menampilkan hitungannya. Bila waktunya sudah lewat tanpa kabar, perangkat lain menampilkan sesi itu sebagai terhenti pada detik terakhir yang tercatat sampai ponsel dibuka lagi.
 
 Tanpa internet, aplikasi tetap bekerja seperti biasa. Perubahan disimpan di perangkat dan dikirim saat koneksi kembali.
 
