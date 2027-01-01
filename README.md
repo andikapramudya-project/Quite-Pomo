@@ -90,6 +90,7 @@ Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif ber
 - **Penggaris menit** menunjukkan progres sesi dan perkiraan jam selesai ("Selesai pukul 15.20").
 - Pilihan untuk memulai rehat atau sesi fokus berikutnya secara otomatis.
 - Hitungan berbasis timestamp dan berjalan di **Web Worker**, sehingga tetap akurat ketika tab berada di latar belakang.
+- Sesi **terus berjalan** ketika halaman ditutup, dimuat ulang, atau dihentikan ponsel. Saat dibuka lagi, waktu yang terlewat ikut dihitung sampai sesi selesai.
 - Konfirmasi sebelum berpindah mode saat sesi fokus sedang berjalan, supaya progres tidak hilang karena salah tekan.
 
 ### Sinkronisasi antarperangkat (opsional)
@@ -122,6 +123,7 @@ Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif ber
 - **Suara latar**: kedai kopi, hujan, tepi pantai, aliran sungai, perpustakaan, api unggun, angin di pepohonan, angin dan jangkrik, serta detak jam. Volumenya bisa diatur dan suara bisa diganti cepat dari layar timer.
 - **Sembilan nada alarm**, dan setiap nada diputar sekali saat dipilih sebagai pratinjau.
 - **Notifikasi browser** dengan pesan yang bisa diubah sendiri. Statusnya selalu jelas: aktif, belum aktif, diblokir, tidak didukung, atau membutuhkan HTTPS.
+- Notifikasi **tetap datang saat kamu membuka aplikasi lain**, lewat Web Push yang dijadwalkan ketika sesi dimulai. Perlu internet saat menekan Mulai.
 
 ### Tampilan dan aksesibilitas
 
@@ -157,11 +159,13 @@ Arah desainnya disebut **Quiet Desk**: timer dan pekerjaan yang sedang aktif ber
 - **iPhone dan iPad (Safari):** ketuk **Bagikan**, lalu pilih **Tambahkan ke Layar Utama**.
 - **Laptop (Chrome atau Edge):** klik ikon instal di kolom alamat.
 
+Di iPhone dan iPad, notifikasi hanya tersedia setelah aplikasi dipasang ke Layar Utama (iOS 16.4 atau lebih baru).
+
 Notifikasi hanya bisa diaktifkan saat aplikasi dibuka lewat HTTPS (misalnya GitHub Pages) atau `localhost`.
 
 ## Menjalankan secara lokal
 
-Aplikasi ini tidak memerlukan build atau dependensi. Cukup sajikan foldernya melalui server HTTP statis:
+Aplikasi ini tidak memerlukan build. Dependensi di `package.json` hanya dipakai fungsi alarm di Vercel. Cukup sajikan foldernya melalui server HTTP statis:
 
 ```sh
 git clone https://github.com/andikapramudya-project/Quite-Pomo.git
@@ -175,6 +179,10 @@ Lalu buka `http://localhost:8080`.
 
 Buka **Settings → Pages** di repositori, pilih **Deploy from a branch**, lalu pilih branch `main` dengan folder `/ (root)`. Semua path di aplikasi bersifat relatif, sehingga aplikasi langsung berjalan di `https://<username>.github.io/Quite-Pomo/`.
 
+### Alarm latar belakang di Vercel
+
+Ponsel menghentikan halaman web yang tidak terlihat, jadi alarmnya dikirim dari luar. Saat sesi dimulai, browser menitipkan permintaan push ke `api/alarm`. Permintaan itu menunggu di Vercel Queues, lalu `api/alarm-deliver` mengirimkannya ketika sesi berakhir. Menjeda sesi membatalkannya. Tidak ada kunci rahasia yang perlu diatur: setiap browser menandatangani permintaannya sendiri, dan isi pesan notifikasi tidak dikirim ke server. Salinan situs di GitHub Pages memakai fungsi yang sama di `quite-pomo.vercel.app`.
+
 ## Struktur proyek
 
 ```text
@@ -187,6 +195,10 @@ cloud.js               Login dan sinkronisasi lewat Firebase
 firebase-config.js     Konfigurasi Firebase (null = sinkronisasi mati)
 firestore.rules        Aturan akses data akun
 sw.js                  Service worker: mode offline dan notifikasi di ponsel
+alarm-push.js          Menjadwalkan dan membatalkan alarm latar belakang
+alarm-record.js        Isi alarm dan pencegah bunyi ganda, dipakai halaman dan service worker
+api/                   Fungsi Vercel yang mengirim alarm tepat waktu
+vercel.json            Wilayah dan antrean untuk fungsi alarm
 focus-data.js          Fungsi data: riwayat, arsip, pergantian hari, ekspor/impor
 timer-worker.js        Detak timer di Web Worker
 manifest.webmanifest   Manifest agar aplikasi bisa dipasang
@@ -214,6 +226,7 @@ node tests/task-timer-import.mjs    # rehat, tugas dan subtugas, impor v2/v3, pe
 node tests/header-icons.mjs         # ikon header dan alur izin notifikasi
 node tests/design-review.mjs        # 5 lebar layar × 3 tema, area sentuh, kontras palet, teks 200%, keyboard, animasi
 node tests/daily-use.mjs            # notifikasi Android, ikon, mode offline, perkiraan selesai
+node tests/background-alarm.mjs     # muat ulang, halaman ditutup, push, pembatalan, tanpa bunyi ganda
 node tests/desktop-focus.mjs        # panel tugas yang diciutkan, layar penuh, draf subtugas, perubahan durasi
 ```
 

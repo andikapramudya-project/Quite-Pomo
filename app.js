@@ -9,6 +9,7 @@ const FocusData = QuietPomoData;
 const Motion = QuietMotion;
 const Sync = QuietPomoSync;
 const Cloud = QuietPomoCloud;
+const Push = QuietPomoPush;
 
 const MODES = ["pomodoro", "shortBreak", "longBreak"];
 const MODE_LABELS = { pomodoro: "Fokus", shortBreak: "Rehat singkat", longBreak: "Rehat panjang" };
@@ -129,6 +130,9 @@ let confirmOpener = null;
 let notificationRequestPending = false;
 let timerWorker = null;
 let scheduledAlarm = null;
+let releaseRunningLock = null;
+let awaitingAccount = false; // The account is asked first whether a left session continued elsewhere.
+let awaitingGesture = false; // A session resumed on load may not make sound before the first tap.
 let alarmGeneration = 0;
 const alarmBuffers = new Map();
 const expandedTasks = new Set();
@@ -284,6 +288,7 @@ const elements = {
   themeColorMeta: document.querySelector('meta[name="theme-color"]'),
 };
 
+const LEFT_KEY = "quiet-pomo-left"; // The page that last closed with a running session.
 const PANEL_KEY = "quiet-pomo-panel"; // Only for this browser: a laptop's layout means nothing on a phone.
 const desktopQuery = window.matchMedia("(min-width: 1024px)");
 const isDesktop = () => desktopQuery.matches;
@@ -438,7 +443,7 @@ function ingest(remote) {
   Sync.apply(state, merged, acceptSetting);
   if (state.isRunning && modeDuration() !== previousDuration) {
     fitRemaining(previousDuration);
-    scheduleAlarm();
+    armAlarm();
   }
   if (timerChanged && !state.isRunning) adoptTimer();
   else if (following) refreshFollowing();
@@ -461,11 +466,38 @@ function adoptTimer() {
   }
   following = { live: false, where: timer.device === thisDevice.device ? "tab lain" : timer.name };
   refreshFollowing();
-  followTimer = window.setInterval(() => { refreshFollowing(); renderTimer(); }, 500);
+  followTimer = window.setInterval(() => {
+    refreshFollowing();
+    // The tab that ran it is gone. A tab that only reloads gets a moment to continue by itself.
+    if (ownTimerLeftBehind() && Date.now() - replica.doc.timer.at > 3000) resumeOwnTimer();
+    else renderTimer();
+  }, 500);
+}
+
+// A session belongs to this browser when its page was reloaded, closed or discarded while running.
+function ownTimerLeftBehind() {
+  const timer = replica.doc?.timer;
+  if (awaitingAccount || !Sync.isRunning(timer) || timer.device !== thisDevice.device) return false;
+  let left = null;
+  try { left = localStorage.getItem(LEFT_KEY); } catch { /* Found by its age instead. */ }
+  return left === timer.by || !Sync.isLive(timer, Date.now(), thisDevice.device);
+}
+
+// The clock did not stop while the page was gone, so count from the last saved second.
+function resumeOwnTimer() {
+  const timer = replica.doc.timer;
+  unfollow();
+  try { localStorage.removeItem(LEFT_KEY); } catch { /* Nothing was stored. */ }
+  state.mode = timer.mode;
+  state.cycleSessions = timer.cycle;
+  state.remainingSeconds = Math.max(1, Math.round((timer.endsAt - timer.at) / 1000));
+  awaitingGesture = !navigator.userActivation?.hasBeenActive;
+  runTimer(timer.at);
+  runSecond();
 }
 
 function refreshFollowing() {
-  const view = Sync.viewTimer(replica.doc.timer, Date.now(), thisDevice.device);
+  const view = Sync.viewTimer(replica.doc.timer, Date.now(), awaitingAccount ? "" : thisDevice.device);
   following.live = view.live;
   state.remainingSeconds = view.left;
 }
@@ -629,13 +661,24 @@ function startTimer() {
   claimTimer();
   FocusData.rollover(state);
   ensureAudio();
+  runTimer(Date.now());
+}
+
+function runTimer(since) {
   state.isRunning = true;
-  lastTickAt = Date.now();
+  lastTickAt = since;
   timerId = window.setInterval(runSecond, 250);
   startTimerWorker();
-  scheduleAlarm();
+  holdRunningLock();
+  armAlarm();
   updateAmbientSound();
   render();
+}
+
+// Chrome does not freeze a hidden tab that holds a lock, so the alarm can ring there on time.
+function holdRunningLock() {
+  releaseRunningLock?.();
+  navigator.locks?.request(`quiet-pomo-running-${thisDevice.by}`, () => new Promise((resolve) => { releaseRunningLock = resolve; if (!state.isRunning) resolve(); })).catch(() => {});
 }
 
 function pauseTimer() {
@@ -653,7 +696,10 @@ function stopTimer(preserveStartedAlarm = false) {
   }
   timerWorker?.terminate();
   timerWorker = null;
+  releaseRunningLock?.();
+  releaseRunningLock = null;
   const alarmStarted = cancelScheduledAlarm(preserveStartedAlarm);
+  if (!preserveStartedAlarm) Push.cancel(); // A finished session keeps its push; the record prevents a second ring.
   stopAmbientSound();
   return alarmStarted;
 }
@@ -709,8 +755,7 @@ function completeMode(completedAt = new Date()) {
     completeActiveTaskStep();
   }
 
-  if (!alarmStarted) playAlarm();
-  notifyUser(completedMode);
+  announceEnd(completedMode, completedAt, alarmStarted);
 
   const nextMode = nextModeAfter(completedMode);
   const shouldAutoStart =
@@ -799,7 +844,7 @@ function applyDurationChange(key, value) {
   }
   if (key === state.mode) {
     fitRemaining(previousDuration);
-    if (state.isRunning) scheduleAlarm();
+    if (state.isRunning) armAlarm();
   }
   render();
 }
@@ -873,6 +918,16 @@ async function scheduleAlarm() {
   }
 }
 
+// The alarm inside this page, plus a push for when the page is frozen or closed by then.
+function armAlarm() {
+  scheduleAlarm();
+  armPush();
+}
+
+function armPush() {
+  if (state.isRunning) Push.schedule({ endsAt: lastTickAt + state.remainingSeconds * 1000, ...endMessage(state.mode) });
+}
+
 function playAlarm() {
   const sound = state.settings.alarmSound;
   if (!sound) return;
@@ -882,7 +937,7 @@ function playAlarm() {
 }
 
 function updateAmbientSound() {
-  if (!state.isRunning || !state.settings.ambientSound) {
+  if (!state.isRunning || !state.settings.ambientSound || awaitingGesture) {
     stopAmbientSound();
     return;
   }
@@ -914,11 +969,18 @@ function stopAmbientSound() {
 
 /* ───────────────────────── Notifications ───────────────────────── */
 
-function notifyUser(completedMode) {
-  const message = state.settings.notificationText.trim() || "Timer selesai.";
-  if ("Notification" in window && Notification.permission === "granted") {
-    showNotification(completedMode === "pomodoro" ? "Sesi fokus selesai" : "Rehat selesai", message);
-  }
+const endMessage = (mode) => ({
+  title: mode === "pomodoro" ? "Sesi fokus selesai" : "Rehat selesai",
+  body: state.settings.notificationText.trim() || "Timer selesai.",
+});
+
+// Ring once: if the push already announced this end, coming back to the page stays quiet.
+async function announceEnd(completedMode, completedAt, alarmStarted) {
+  const { title, body } = endMessage(completedMode);
+  const first = "caches" in window ? await QuietPomoAlarm.claim(completedAt.getTime(), { title, body }).catch(() => true) : true;
+  if (!first) return;
+  if (!alarmStarted && !awaitingGesture) playAlarm();
+  if ("Notification" in window && Notification.permission === "granted") showNotification(title, body);
 }
 
 // Chrome on Android only allows notifications from a service worker and throws otherwise, so a
@@ -940,8 +1002,8 @@ function notificationPermissionState() {
 }
 
 const PERMISSION_COPY = {
-  granted: ["Notifikasi aktif", "Notifikasi browser aktif", "Kamu akan diberi tahu saat sesi fokus atau rehat selesai.", "Kirim contoh"],
-  default: ["Aktifkan notifikasi", "Notifikasi browser belum aktif", "Izinkan agar kamu tahu saat sesi selesai di tab lain.", "Izinkan"],
+  granted: ["Notifikasi aktif", "Notifikasi browser aktif", "Kamu diberi tahu saat sesi selesai, juga ketika membuka aplikasi lain.", "Kirim contoh"],
+  default: ["Aktifkan notifikasi", "Notifikasi browser belum aktif", "Izinkan agar kamu tahu saat sesi selesai di tab atau aplikasi lain.", "Izinkan"],
   denied: ["Notifikasi diblokir — periksa izin situs", "Notifikasi diblokir", "Buka pengaturan situs di browser, ubah izin Notifikasi menjadi Izinkan, lalu muat ulang.", "Cara membuka"],
   unsupported: ["Browser ini belum mendukung notifikasi", "Browser belum mendukung notifikasi", "Alarm suara tetap berbunyi saat sesi selesai.", ""],
   insecure: ["Notifikasi membutuhkan HTTPS atau localhost", "Butuh HTTPS atau localhost", "Buka Quiet Pomo lewat HTTPS atau localhost untuk memakai notifikasi.", ""],
@@ -949,7 +1011,11 @@ const PERMISSION_COPY = {
 
 function renderNotificationButton(permission = notificationPermissionState()) {
   const allowed = permission === "granted";
-  const [label, title, hint, action] = PERMISSION_COPY[permission] || PERMISSION_COPY.default;
+  const [label, title, standardHint, action] = PERMISSION_COPY[permission] || PERMISSION_COPY.default;
+  const appleBrowser = ["iPhone", "iPad"].includes(deviceName()) && !navigator.standalone;
+  const hint = permission === "unsupported" && appleBrowser ? "Di iPhone dan iPad, pilih Bagikan → Tambah ke Layar Utama, lalu buka Quiet Pomo dari sana."
+    : allowed && ["failed", "unsupported"].includes(Push.status()) ? "Notifikasi latar belakang belum terhubung. Biarkan halaman ini terbuka agar alarm tetap berbunyi."
+    : standardHint;
   const button = elements.notificationPermission;
   if (button.dataset.permission !== permission) {
     const icon = allowed ? "#i-bell" : "#i-bell-off";
@@ -972,7 +1038,7 @@ async function watchNotificationPermission() {
   if (!("Notification" in window) || !navigator.permissions?.query) return;
   try {
     const permission = await navigator.permissions.query({ name: "notifications" });
-    permission.addEventListener("change", () => renderNotificationButton());
+    permission.addEventListener("change", () => { renderNotificationButton(); armPush(); });
     renderNotificationButton();
   } catch {
     // Browsers without this permission query still synchronize on focus/visibility.
@@ -997,6 +1063,7 @@ async function requestNotificationPermission() {
     const permission = await Notification.requestPermission();
     renderNotificationButton(permission);
     showNotificationPermissionStatus(permission);
+    armPush();
   } catch {
     renderNotificationButton();
     showStatus(location.protocol === "file:"
@@ -2267,6 +2334,7 @@ buildChoices(elements.ambienceChoices, "ambience", AMBIENT_SOUNDS, (value, optio
 elements.notificationText.addEventListener("input", (event) => {
   state.settings.notificationText = event.target.value;
   saveState();
+  armPush();
 });
 
 elements.permissionAction.addEventListener("click", () => {
@@ -2494,14 +2562,33 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-// Leaving the page pauses the session, for this browser and for the account.
+// The session keeps running after the page is left; the next page of this browser picks it up.
 window.addEventListener("pagehide", () => {
   if (state.isRunning) runSecond();
   saveState();
-  if (state.isRunning) recordChanges({ state: { ...state, isRunning: false } });
+  if (state.isRunning) try { localStorage.setItem(LEFT_KEY, thisDevice.by); } catch { /* Found by its age instead. */ }
+  releaseRunningLock?.();
   Cloud.flush();
 });
-window.addEventListener("pageshow", (event) => { if (event.persisted) { if (state.isRunning) runSecond(); saveState(); } });
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  const stored = loadReplica(); // Another page may have continued the session meanwhile.
+  if (stored.doc) ingest(stored.doc);
+  if (state.isRunning) {
+    try { localStorage.removeItem(LEFT_KEY); } catch { /* Nothing was stored. */ }
+    holdRunningLock();
+    runSecond();
+  }
+  saveState();
+});
+["pointerdown", "keydown"].forEach((type) => document.addEventListener(type, () => {
+  if (!awaitingGesture) return;
+  awaitingGesture = false;
+  if (!state.isRunning) return;
+  ensureAudio();
+  scheduleAlarm();
+  updateAmbientSound();
+}, { capture: true }));
 window.addEventListener("storage", (event) => {
   if (event.key !== REPLICA_KEY || !event.newValue) return;
   try {
@@ -2532,14 +2619,21 @@ if (!ALARM_SOUNDS.some(([path]) => path === state.settings.alarmSound)) {
 if (!AMBIENT_SOUNDS.some(([path]) => path === state.settings.ambientSound)) {
   state.settings.ambientSound = DEFAULT_STATE.settings.ambientSound;
 }
-// A timer still running elsewhere is mirrored. One left running by this browser itself was
-// interrupted by a crash, so it stays paused at its last saved second.
-if (Sync.isRunning(replica.doc?.timer) && (replica.doc.timer.device !== thisDevice.device || Sync.isLive(replica.doc.timer, Date.now(), thisDevice.device))) adoptTimer();
+// A timer still running elsewhere is mirrored. One that this browser left running continues here,
+// after a longer absence only once the account confirmed that no other device took it over.
+if (Cloud.available && replica.linked && navigator.onLine && Sync.isRunning(replica.doc?.timer) && Date.now() - replica.doc.timer.at > 120000) {
+  awaitingAccount = true;
+  setTimeout(() => { awaitingAccount = false; }, 6000);
+}
+const resuming = ownTimerLeftBehind();
+if (resuming) resumeOwnTimer();
+else if (Sync.isRunning(replica.doc?.timer)) adoptTimer();
 else if (replica.doc) recordChanges({ timerAt: replica.doc.timer?.at ?? 0 });
 try { ui.tasksOpen = localStorage.getItem(PANEL_KEY) !== "closed"; } catch { /* Open by default. */ }
 elements.body.dataset.tasks = ui.tasksOpen ? "open" : "closed";
 render();
 setView("focus");
+Push.watch(() => renderNotificationButton());
 renderAccount();
 Cloud.start({
   getDoc: () => replica.doc,
@@ -2550,7 +2644,10 @@ Cloud.start({
     replica.linked = false; // uid stays, so signing in again continues where it left off.
     saveReplica();
   },
-  onStatus: renderAccount,
+  onStatus(status) {
+    if (["synced", "offline", "error", "out"].includes(status.phase)) awaitingAccount = false;
+    renderAccount(status);
+  },
   onPopupHeld: showHeldPopup,
 }, replica.linked);
 watchNotificationPermission();

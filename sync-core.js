@@ -12,7 +12,7 @@
   const DAY = 86400000;
   const TOMBSTONE_LIFE = 180 * DAY;
   const HEARTBEAT = 30000;
-  const LIVE_WINDOW = 90000; // A running timer without a heartbeat for this long has stopped.
+  const LIVE_WINDOW = 90000; // How long a finished timer waits for its owner to report the end.
   const LIVE_WINDOW_SAME_DEVICE = 10000; // Tabs share storage, where the heartbeat is written every second.
   const MODES = ["pomodoro", "shortBreak", "longBreak"];
   const REASON_RANK = { active: 0, day: 1, sync: 1, import: 1, legacy: 1, reset: 2 };
@@ -115,7 +115,10 @@
 
   const isRunning = (timer) => Boolean(timer && timer.endsAt !== null);
   function isLive(timer, now, device) {
-    return isRunning(timer) && now - timer.at < (timer.device === device ? LIVE_WINDOW_SAME_DEVICE : LIVE_WINDOW);
+    if (!isRunning(timer)) return false;
+    if (timer.device === device) return now - timer.at < LIVE_WINDOW_SAME_DEVICE;
+    // A phone goes silent when another app opens, but its session keeps running until the end time.
+    return now < timer.endsAt || now - timer.at < LIVE_WINDOW;
   }
 
   /* `me` = { by, device, name }: this tab, this browser, and its readable name.
@@ -199,8 +202,8 @@
     return !before || !same(strip(before), strip(after));
   }
 
-  /* What another device's timer looks like right now. A running timer whose owner went silent
-   * is shown as paused at the last second that owner confirmed, and nothing is counted for it. */
+  /* What another device's timer looks like right now. If its end time passed without word from the
+   * owner, it is shown as paused at the last second that owner confirmed, and nothing is counted. */
   function viewTimer(timer, now, device) {
     if (!isRunning(timer)) return { live: false, left: timer.left };
     if (isLive(timer, now, device)) return { live: true, left: Math.max(0, Math.ceil((timer.endsAt - now) / 1000)) };

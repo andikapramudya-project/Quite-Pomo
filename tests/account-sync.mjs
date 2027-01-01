@@ -121,6 +121,27 @@ try {
   assert.ok(await read(laptop, () => state.stats.focusSeconds) - beforeSleep < 10);
   await phone.page.evaluate(() => resetTimer());
 
+  // A phone page that was closed while the laptop took over and paused must not continue the old session.
+  await until(laptop, () => !following);
+  await phone.page.evaluate(() => startTimer());
+  await until(laptop, () => following?.live === true);
+  await phone.page.route(`${origin}/blank`, (route) => route.fulfill({ contentType: "text/html", body: "" }));
+  await phone.page.goto(`${origin}/blank`);
+  const phoneFocus = await phone.page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("quiet-pomo-sync-v1"));
+    saved.doc.timer.at -= 600000; saved.doc.timer.endsAt -= 600000;
+    localStorage.setItem("quiet-pomo-sync-v1", JSON.stringify(saved));
+    return JSON.parse(localStorage.getItem("quiet-pomo-state-v1")).stats.focusSeconds;
+  });
+  await laptop.page.evaluate(() => { startTimer(); pauseTimer(); return QuietPomoCloud.syncNow(); });
+  await phone.page.goto(origin);
+  await synced(phone);
+  await phone.page.waitForTimeout(1500);
+  assert.equal(await read(phone, () => state.isRunning), false);
+  assert.ok(await read(phone, () => state.stats.focusSeconds) - phoneFocus < 10);
+  await laptop.page.evaluate(() => resetTimer());
+  await until(phone, () => timerState() === "idle");
+
   // 7. Archiving today clears the shared count on both devices.
   await until(laptop, () => !following);
   await laptop.page.locator('.nav-item[data-nav="stats"]').click();
@@ -163,8 +184,9 @@ try {
   await until(first, () => state.tasks.length === 2 && state.isRunning);
   await first.page.waitForTimeout(1500);
   assert.equal(await read(first, () => JSON.parse(localStorage.getItem(STORAGE_KEY)).tasks.length), 2);
-  await first.page.reload(); // Reloading pauses the session at the same second instead of losing it.
-  assert.equal(await read(first, () => timerState()), "paused");
+  await first.page.reload(); // Reloading continues the session in the same tab.
+  assert.equal(await read(first, () => state.isRunning), true);
+  await until(second, () => !state.isRunning && following?.live === true);
 
   // The sign-in window. Google's helper is replaced by a stand-in that takes longer than a click stays valid.
   const strict = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome", ignoreDefaultArgs: ["--disable-popup-blocking"] });

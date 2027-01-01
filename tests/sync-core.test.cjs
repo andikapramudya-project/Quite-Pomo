@@ -111,7 +111,7 @@ test("a deleted archive stays deleted, and importing it again restores it", () =
   assert.equal(b.state.history.length, 1);
 });
 
-test("a running timer is mirrored, survives heartbeats, and is paused when its device goes silent", () => {
+test("a running timer is mirrored, keeps running while its device is silent, and waits once its end passed unconfirmed", () => {
   const a = device("a");
   const b = device("b");
   edit(a, 10000, (state) => { state.isRunning = true; }, { runningSince: 10000 });
@@ -121,7 +121,8 @@ test("a running timer is mirrored, survives heartbeats, and is paused when its d
   assert.equal(a.doc.timer.endsAt, 1510000);
   exchange(a, b);
   assert.deepEqual(Sync.viewTimer(b.doc.timer, 50000, "b"), { live: true, left: 1460 });
-  assert.deepEqual(Sync.viewTimer(b.doc.timer, 400000, "b"), { live: false, left: 1470 }); // Last confirmed second.
+  assert.deepEqual(Sync.viewTimer(b.doc.timer, 400000, "b"), { live: true, left: 1110 }); // The phone is in a pocket.
+  assert.deepEqual(Sync.viewTimer(b.doc.timer, 1510001, "b"), { live: false, left: 1470 }); // Last confirmed second.
 });
 
 test("continuing on another device wins over later heartbeats of the first one", () => {
